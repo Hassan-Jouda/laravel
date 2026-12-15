@@ -1,0 +1,42 @@
+@extends('layout')
+@section('office','1')
+@section('title','تفاصيل الحملة')
+@section('content')
+<div class="heading"><div><a href="{{ route('campaigns') }}">حملات المساعدات</a><h1>{{ $campaign->title }}</h1><p>{{ $campaign->planned_start }} — {{ $campaign->planned_end }}</p></div><x-status :value="$campaign->status"/></div>
+<section class="panel"><div class="info-grid">
+<div><small>النوع والوحدة</small>{{ $campaign->aidType->name }} · {{ $campaign->aidType->unit }}</div>
+<div><small>الوحدات المخصصة / المتاحة إجمالًا</small>{{ $allocated }} / {{ $campaign->unit_budget }}</div>
+<div><small>معايير الاستحقاق</small>{{ $campaign->eligibility_notes }}</div>
+</div>
+@if($next = ['draft'=>['planned','اعتماد التخطيط'],'planned'=>['active','تفعيل الحملة'],'active'=>['closed','إغلاق الحملة']][$campaign->status] ?? null)
+<form style="margin-top:12px" method="post" action="{{ route('campaigns.state',$campaign) }}">@csrf<input type="hidden" name="status" value="{{ $next[0] }}"><button class="button ghost">{{ $next[1] }}</button></form>
+@endif
+</section>
+@if($campaign->status !== 'closed')
+<details class="panel"><summary>تخصيص مساعدة لمخيم</summary><form method="post" class="form-grid" action="{{ route('allocations.create',$campaign) }}">@csrf
+<x-field name="camp_id" label="المخيم" :options="$camps" required/>
+<x-field name="assigned_staff_id" label="موظف التوزيع" :options="$staff" required/>
+<x-field name="planned_households" label="الأسر المخططة" type="number" min="1" required/>
+<x-field name="planned_units" label="الوحدات المخصصة" type="number" min="1" required/>
+<x-field name="units_per_household" label="وحدات لكل أسرة" type="number" min="1" :value="1" required/>
+<button class="button">حفظ التخصيص</button></form></details>
+@endif
+<section class="panel"><div class="section-title"><h2>تخصيصات المخيمات</h2></div><div class="table-wrap"><table><thead><tr><th>المخيم</th><th>الأسر</th><th>الوحدات</th><th>لكل أسرة</th><th>الموظف</th><th>الإجراءات</th></tr></thead><tbody>
+@forelse($items as $item)
+<tr><td>{{ $item->camp?->name ?? '—' }}</td><td>{{ $item->planned_households }}</td><td>{{ $item->planned_units }}</td><td>{{ $item->units_per_household }}</td><td>{{ $item->staff?->full_name ?? '—' }}</td>
+<td><a href="{{ route('distribution',['camp_id'=>$item->camp_id,'campaign_id'=>$campaign->id]) }}">الفعاليات ({{ $item->events_count }})</a>
+@if(in_array($campaign->status,['planned','active']))
+<details><summary>جدولة فعالية</summary><form method="post" action="{{ route('events.create',$item) }}">@csrf
+<x-field name="event_date" label="تاريخ الفعالية" type="date" :min="$campaign->planned_start" :max="$campaign->planned_end" required/>
+<x-field name="location_note" label="ملاحظة داخلية عن الموقع" maxlength="255"/>
+<button class="button small">جدولة</button></form></details>
+@endif
+@if($campaign->status !== 'closed')
+<details><summary>تعديل التكليف</summary><form method="post" action="{{ route('allocations.staff',$item) }}">@csrf
+<x-field name="assigned_staff_id" label="موظف التوزيع" :value="$item->assigned_staff_id" :options="$staff" placeholder="إلغاء التكليف" :restore="false"/>
+<button class="button small">حفظ التكليف</button></form></details>
+@endif
+</td></tr>
+@empty<tr><td colspan="6" class="empty">لا توجد تخصيصات لهذه الحملة.</td></tr>@endforelse
+</tbody></table></div><x-pager :items="$items"/></section>
+@endsection
