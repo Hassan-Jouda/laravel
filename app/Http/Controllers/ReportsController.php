@@ -4,64 +4,79 @@ namespace App\Http\Controllers;
 
 use App\Models\AidCampaign;
 use App\Models\Area;
-use App\Models\Camp;
-use App\Models\DistributionRecord;
-use App\Models\Person;
 use App\Support\Access;
+use App\Support\CoverageReport;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportsController extends Controller
 {
-    public function index(Request $request)
+    private function report(Request $request): CoverageReport
     {
         Access::only('admin', 'registration');
         $data = $request->validate([
-            'area_id' => 'nullable|exists:areas,id',
-            'campaign_id' => 'nullable|exists:aid_campaigns,id',
-            'format' => 'nullable|in:csv',
+            'area_id' => 'nullable|integer|exists:areas,id',
+            'campaign_id' => 'nullable|integer|exists:aid_campaigns,id',
         ]);
         $campaign = isset($data['campaign_id']) ? AidCampaign::findOrFail($data['campaign_id']) : null;
-        $query = Camp::with('area')->withCount([
-            'households',
-            'households as verified_count' => fn ($q) => $q->where('verification_status', 'verified'),
-        ])->when(isset($data['area_id']), fn ($q) => $q->where('area_id', $data['area_id']))
-            ->when($campaign, fn ($q) => $q->whereIn('id', $campaign->allocations()->select('camp_id')))
-            ->orderBy('id');
 
-        $metrics = function (Camp $camp) use ($campaign) {
-            $people = Person::where('person_status', 'active')->whereHas('household', fn ($q) => $q->where('camp_id', $camp->id))->count();
-            $base = DistributionRecord::whereHas('household', fn ($q) => $q->where('camp_id', $camp->id))
-                ->when($campaign, fn ($q) => $q->whereHas('event.allocation', fn ($allocation) => $allocation->where('campaign_id', $campaign->id)));
-            $eligible = $campaign ? (clone $base)->distinct()->count('household_id') : $camp->verified_count;
-            $received = $base->where('status', 'delivered')->when(! $campaign,
-                fn ($q) => $q->whereHas('household', fn ($h) => $h->where('verification_status', 'verified')))
-                ->distinct()->count('household_id');
+        return new CoverageReport($campaign, $data['area_id'] ?? null);
+    }
 
-            return [$people, $eligible, $received, $eligible ? round(100 * $received / $eligible, 1) : null];
-        };
-
-        if (($data['format'] ?? null) === 'csv') {
-            Access::audit('report.exported', 'report', $campaign?->id);
-
-            return response()->streamDownload(function () use ($query, $metrics) {
-                $file = fopen('php://output', 'w');
-                fwrite($file, "\xEF\xBB\xBF");
-                fputcsv($file, ['رمز المخيم', 'الأسر التقديرية', 'الأفراد التقديريون', 'الأسر المسجلة', 'الأفراد المسجلون', 'المؤهلة', 'المستلمة', 'التغطية %'], ',', '"', '');
-                $query->chunkById(100, function ($camps) use ($file, $metrics) {
-                    foreach ($camps as $camp) {
-                        fputcsv($file, [$camp->camp_code, $camp->estimated_households, $camp->estimated_residents,
-                            $camp->households_count, ...$metrics($camp)], ',', '"', '');
-                    }
-                });
-                fclose($file);
-            }, 'sanad-coverage.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    public function index(Request $request)
+    {
+        $report = $this->report($request);
+        $request->validate(['format' => 'nullable|string|in:csv']);
+        if ($request->input('format') === 'csv') {
+            return $this->export($report);
         }
 
-        $items = $query->paginate(15)->withQueryString();
-        $stats = $items->getCollection()->mapWithKeys(fn (Camp $camp) => [$camp->id => $metrics($camp)]);
-        $areas = Area::orderBy('name')->pluck('name', 'id');
-        $campaigns = AidCampaign::orderBy('title')->pluck('title', 'id');
+        $filters = $request->only('area_id', 'campaign_id');
 
-        return view('reports', compact('items', 'stats', 'areas', 'campaigns', 'campaign'));
+        // Both joins contribute at most one row per camp. Count the scoped camps directly.
+        $items = $report->rows()->paginate(15, total: fn () => $report->camps()->count())->appends($filters);
+        $summary = $items->count() === $items->total()
+            ? CoverageReport::totals($items->sum('eligible'), $items->sum('received'))
+            : $report->summary();
+
+        return view('reports', [
+            'items' => $items,
+            'summary' => $summary,
+            'exports' => config('sanad.queue_exports') ? \Illuminate\Support\Facades\DB::table('report_exports')
+                ->where('user_id', auth()->id())->where('expires_at', '>', now())
+                ->orderByDesc('expires_at')->orderByDesc('id')->limit(20)->get() : null,
+            'areas' => Area::orderBy('name')->pluck('name', 'id'),
+            'campaigns' => AidCampaign::orderBy('title')->pluck('title', 'id'),
+            'campaign' => $report->campaign,
+            'filters' => $filters,
+        ]);
+    }
+
+    public function outstanding(Request $request)
+    {
+        $report = $this->report($request);
+        $data = $request->validate(['camp_id' => 'nullable|integer', 'code' => 'nullable|string|max:40']);
+        $camp = isset($data['camp_id']) ? $report->camps()->findOrFail($data['camp_id']) : null;
+        $filters = $request->only('area_id', 'campaign_id');
+        $items = $report->outstanding()->with('camp:id,name')
+            ->when($camp, fn ($q) => $q->where('camp_id', $camp->id))
+            ->when($request->filled('code'), fn ($q) => $q->matchingCode($data['code']))
+            ->orderBy('camp_id')->orderBy('household_code')->paginate(20)->appends($filters + $data);
+
+        return view('outstanding', [
+            'items' => $items, 'camp' => $camp, 'campaign' => $report->campaign,
+            'filters' => $filters, 'area' => isset($filters['area_id']) ? Area::find($filters['area_id']) : null,
+        ]);
+    }
+
+    private function export(CoverageReport $report): StreamedResponse
+    {
+        Access::audit('report.exported', 'report', $report->campaign?->id);
+
+        return response()->streamDownload(function () use ($report) {
+            $file = fopen('php://output', 'w');
+            \App\Support\CoverageCsv::write($file, $report);
+            fclose($file);
+        }, 'sanad-coverage.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 }

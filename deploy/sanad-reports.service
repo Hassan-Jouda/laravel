@@ -1,0 +1,22 @@
+[Unit]
+Description=Sanad private report worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sanad
+Group=sanad
+WorkingDirectory=/srv/sanad/current
+ExecStart=/usr/bin/php -d memory_limit=256M artisan queue:work --queue=reports --tries=3 --timeout=60 --sleep=3 --max-time=3600 --memory=192
+Restart=always
+RestartSec=5
+TimeoutStopSec=90
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+StandardOutput=null
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

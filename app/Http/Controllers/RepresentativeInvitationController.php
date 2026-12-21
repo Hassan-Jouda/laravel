@@ -30,14 +30,14 @@ class RepresentativeInvitationController extends Controller
         $baseUrl = rtrim(config('app.url'), '/');
         Access::require($preview || (parse_url($baseUrl, PHP_URL_SCHEME) === 'https'
             && ! in_array(config('mail.default'), ['log', 'array'], true)),
-            'email', 'اضبط عنوان HTTPS وخدمة إرسال البريد قبل إصدار دعوة خارج المعاينة المحلية.');
+            'email', __('اضبط عنوان HTTPS وخدمة إرسال البريد قبل إصدار دعوة خارج المعاينة المحلية.'));
 
         $token = bin2hex(random_bytes(32));
         $invitation = DB::transaction(function () use ($camp, $data, $email, $token) {
             $camp = Camp::lockForUpdate()->findOrFail($camp->id);
             $this->requireAvailableCamp($camp, $data['assignment_type']);
             Access::require(! $this->emailInUse($email), 'email',
-                'البريد مرتبط بحساب موجود. استخدم التكليف من الحسابات الحالية بعد التحقق منه.');
+                __('البريد مرتبط بحساب موجود. استخدم التكليف من الحسابات الحالية بعد التحقق منه.'));
 
             $invitation = $camp->representativeInvitation()->updateOrCreate([], [
                 'issued_by' => auth()->id(),
@@ -55,7 +55,7 @@ class RepresentativeInvitationController extends Controller
         $url = $baseUrl.route('representative.activation', ['token' => $token], false);
         if ($preview) {
             return back()->with('activation_preview', $url)
-                ->with('success', 'أُنشئت الدعوة للمعاينة المحلية.');
+                ->with('success', __('أُنشئت الدعوة للمعاينة المحلية.'));
         }
 
         try {
@@ -65,10 +65,10 @@ class RepresentativeInvitationController extends Controller
                 'invitation_id' => $invitation->id, 'error_type' => $error::class,
             ]);
 
-            return back()->withErrors(['email' => 'تعذّر إرسال الدعوة. تحقق من إعدادات البريد ثم أعد إصدارها.']);
+            return back()->withErrors(['email' => __('تعذّر إرسال الدعوة. تحقق من إعدادات البريد ثم أعد إصدارها.')]);
         }
 
-        return back()->with('success', 'أُرسلت دعوة التفعيل إلى بريد المندوب.');
+        return back()->with('success', __('أُرسلت دعوة التفعيل إلى بريد المندوب.'));
     }
 
     public function show(string $token)
@@ -89,7 +89,7 @@ class RepresentativeInvitationController extends Controller
             'password' => ['required', 'string', 'min:12', 'max:72', 'confirmed',
                 function ($attribute, $value, $fail) {
                     if (strlen($value) > 72 || str_contains($value, "\0")) {
-                        $fail('كلمة المرور غير صالحة أو تتجاوز الحد المسموح بالبايت.');
+                        $fail(__('كلمة المرور غير صالحة أو تتجاوز الحد المسموح بالبايت.'));
                     }
                 }],
         ]);
@@ -100,7 +100,7 @@ class RepresentativeInvitationController extends Controller
                 $invitation = $this->findPending($token, lock: true);
                 $this->requireAvailableCamp($camp, $invitation->assignment_type);
                 Access::require(! $this->emailInUse($invitation->email), 'password',
-                    'أصبح البريد مرتبطًا بحساب موجود. تواصل مع الجمعية لإكمال التكليف.');
+                    __('أصبح البريد مرتبطًا بحساب موجود. تواصل مع الجمعية لإكمال التكليف.'));
 
                 $application = $camp->sourceRequest;
                 $user = User::create([
@@ -121,11 +121,11 @@ class RepresentativeInvitationController extends Controller
                 ]);
             }, 3);
         } catch (UniqueConstraintViolationException) {
-            return back()->withErrors(['password' => 'تعذّر إكمال التفعيل. راجع الجمعية للتحقق من حالة الحساب.']);
+            return back()->withErrors(['password' => __('تعذّر إكمال التفعيل. راجع الجمعية للتحقق من حالة الحساب.')]);
         }
 
         return redirect()->route('login.portal', 'representative')
-            ->with('success', 'تم تفعيل حسابك. يمكنك الآن تسجيل الدخول بكلمة المرور التي اخترتها.');
+            ->with('success', __('تم تفعيل حسابك. يمكنك الآن تسجيل الدخول بكلمة المرور التي اخترتها.'));
     }
 
     public function revoke(Camp $camp)
@@ -140,7 +140,7 @@ class RepresentativeInvitationController extends Controller
             }
         }, 3);
 
-        return back()->with('success', 'أُلغيت الدعوة.');
+        return back()->with('success', __('أُلغيت الدعوة.'));
     }
 
     private function findPending(string $token, bool $lock = false): RepresentativeInvitation
@@ -155,9 +155,9 @@ class RepresentativeInvitationController extends Controller
     private function requireAvailableCamp(Camp $camp, string $type): void
     {
         Access::require($camp->status === 'active' && $camp->sourceRequest?->status === 'approved',
-            'assignment_type', 'يتطلب التفعيل مخيمًا نشطًا بطلب تسجيل معتمد.');
+            'assignment_type', __('يتطلب التفعيل مخيمًا نشطًا بطلب تسجيل معتمد.'));
         Access::require($type !== 'primary' || ! $camp->assignments()->where('status', 'active')
-            ->where('assignment_type', 'primary')->exists(), 'assignment_type', 'يوجد مندوب رئيسي نشط لهذا المخيم.');
+            ->where('assignment_type', 'primary')->exists(), 'assignment_type', __('يوجد مندوب رئيسي نشط لهذا المخيم.'));
     }
 
     private function emailInUse(string $email): bool

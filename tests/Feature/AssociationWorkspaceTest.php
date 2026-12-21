@@ -102,7 +102,7 @@ class AssociationWorkspaceTest extends TestCase
         $second = $this->manager('B');
         $camp = Camp::where('camp_code', 'CMP-001')->sole();
         $event = DistributionEvent::whereHas('allocation', fn ($allocation) => $allocation->where('camp_id', $camp->id))->firstOrFail();
-        $household = $camp->households()->firstOrFail();
+        $household = $camp->households()->whereIn('id', $event->records()->select('household_id'))->orderBy('id')->firstOrFail();
         $receipt = $event->records()->where('household_id', $household->id)->firstOrFail();
         $receipt->update(['status' => 'delivered', 'received_at' => now()->subDay(), 'units_received' => 25]);
         $this->actingAs($first)->post(route('association.deliveries.store', $camp), [
@@ -124,6 +124,31 @@ class AssociationWorkspaceTest extends TestCase
         $this->actingAs($first)->delete(route('association.deliveries.cancel', [$camp, $delivery]))
             ->assertSessionHas('success');
         $this->actingAs($second)->get(route('association.camp', $camp))->assertOk()->assertDontSee('طرود نظافة');
+    }
+
+    public function test_history_filters_respect_gaza_day_boundaries_source_and_cancellation(): void
+    {
+        $manager = $this->manager('test');
+        $camp = Camp::where('camp_code', 'CMP-001')->sole();
+        $this->actingAs($manager);
+        $this->get(route('reports.outstanding'))->assertForbidden();
+        foreach (['2025-12-10T23:59', '2025-12-11T00:00', '2025-12-11T23:59', '2025-12-12T00:00'] as $time) {
+            $this->post(route('association.deliveries.store', $camp), [
+                'aid_name' => 'طرود شتوية', 'quantity' => 10, 'unit' => 'طرد', 'delivered_at' => $time,
+            ])->assertSessionHasNoErrors();
+        }
+        $filters = ['camp' => $camp, 'from' => '2025-12-11', 'to' => '2025-12-11', 'aid' => 'شتو', 'source' => 'associations'];
+        $this->get(route('association.camp', $filters))->assertOk()
+            ->assertViewHas('history', fn ($history) => $history->total() === 2)
+            ->assertSee('2025-12-11 00:00')->assertSee('2025-12-11 23:59')->assertDontSee('2025-12-12 00:00');
+        $this->get(route('association.camp', [$camp, 'source' => 'sanad']))->assertOk()
+            ->assertSee('توزيع عبر سند المخيمات')->assertDontSee('طرود شتوية');
+        $this->get(route('association.camp', [$camp, 'aid' => '%']))->assertOk()
+            ->assertViewHas('history', fn ($history) => $history->total() === 0);
+        $this->get(route('association.camp', [$camp, 'from' => '2025-12-12', 'to' => '2025-12-11']))
+            ->assertSessionHasErrors('to');
+        $manager->association->deliveries()->update(['cancelled_at' => now()]);
+        $this->get(route('association.camp', $filters))->assertOk()->assertDontSee('طرود شتوية');
     }
 
     private function manager(string $suffix): User

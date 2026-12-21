@@ -4,15 +4,22 @@ use App\Http\Controllers\AidController;
 use App\Http\Controllers\AssociationRegistrationController;
 use App\Http\Controllers\AssociationWorkspaceController;
 use App\Http\Controllers\OfficeController;
+use App\Http\Controllers\MessageController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\RegistryController;
 use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\RepresentativeInvitationController;
 use App\Http\Middleware\ActiveAccount;
+use App\Http\Middleware\ActionInput;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => auth()->check() ? redirect()->route('dashboard') : view('public', ['mode' => 'home']))->name('home');
 Route::get('/apply', [PortalController::class, 'apply'])->name('apply');
+Route::view('/about', 'about')->name('about');
+Route::post('/language/{language}', [PortalController::class, 'language'])
+    ->whereIn('language', \App\Support\Locale::SUPPORTED)->name('language');
+Route::get('/faq', [PortalController::class, 'faq'])->name('faq');
 Route::post('/apply', [PortalController::class, 'submit'])->middleware('throttle:8,1');
 Route::get('/track', [PortalController::class, 'track'])->name('track');
 Route::post('/track', [PortalController::class, 'track'])->middleware('throttle:15,1');
@@ -21,16 +28,27 @@ Route::middleware('guest')->group(function () {
     Route::post('/register/association', [AssociationRegistrationController::class, 'store'])->middleware('throttle:5,10');
     Route::view('/login', 'login')->name('login');
     Route::get('/login/{portal}', [PortalController::class, 'login'])->name('login.portal');
-    Route::post('/login/{portal}', [PortalController::class, 'authenticate'])->middleware('throttle:20,1');
+    Route::post('/login/{portal}', [PortalController::class, 'authenticate'])->middleware('throttle:sign-in');
     Route::get('/representative/activate/{token}', [RepresentativeInvitationController::class, 'show'])
         ->where('token', '[a-f0-9]{64}')->name('representative.activation');
     Route::post('/representative/activate/{token}', [RepresentativeInvitationController::class, 'accept'])
         ->where('token', '[a-f0-9]{64}')->middleware('throttle:10,1');
 });
 
-Route::middleware(['auth', ActiveAccount::class])->group(function () {
+Route::middleware(['auth', ActiveAccount::class, ActionInput::class])->group(function () {
+    require __DIR__.'/field.php';
     Route::post('/logout', [PortalController::class, 'logout'])->name('logout');
     Route::get('/dashboard', [OfficeController::class, 'dashboard'])->name('dashboard');
+    Route::get('/profile/password', [AssociationWorkspaceController::class, 'password'])->name('profile.password');
+    Route::put('/profile/password', [AssociationWorkspaceController::class, 'changePassword'])->middleware('throttle:6,1')->name('profile.password.update');
+    Route::get('/profile/{id?}', [ProfileController::class, 'show'])->whereNumber('id')->name('profile');
+    Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::get('/avatars/{id}', [ProfileController::class, 'avatar'])->whereNumber('id')->name('profile.avatar');
+    Route::get('/messages', [MessageController::class, 'index'])->name('messages');
+    Route::get('/messages/unread', [MessageController::class, 'unread'])->middleware('throttle:30,1,unread')->name('messages.unread');
+    Route::get('/messages/{contact}', [MessageController::class, 'show'])->whereNumber('contact')->name('messages.show');
+    Route::post('/messages/{contact}', [MessageController::class, 'send'])->whereNumber('contact')->middleware('throttle:30,1,send')->name('messages.send');
+    Route::post('/messages/{contact}/refresh', [MessageController::class, 'refresh'])->whereNumber('contact')->middleware('throttle:60,1,refresh')->name('messages.refresh');
 
     Route::prefix('admin')->name('admin.')->middleware('can:manage-platform')->group(function () {
         Route::get('/associations', [AssociationRegistrationController::class, 'index'])->name('associations');
@@ -50,6 +68,9 @@ Route::middleware(['auth', ActiveAccount::class])->group(function () {
     });
 
     Route::controller(RegistryController::class)->group(function () {
+        Route::post('/registry/search', 'search')->middleware('throttle:30,1')->name('registry.search');
+        Route::get('/urgent', 'urgent')->name('urgent');
+        Route::patch('/households/{household}/need', 'need')->name('households.need');
         Route::get('/applications', 'applications')->name('applications');
         Route::get('/applications/{application}', 'application')->name('applications.show');
         Route::post('/applications/{application}', 'review')->name('applications.review');
@@ -101,6 +122,11 @@ Route::middleware(['auth', ActiveAccount::class])->group(function () {
     });
 
     Route::get('/reports', [ReportsController::class, 'index'])->name('reports');
+    Route::post('/reports/exports', [\App\Http\Controllers\ExportController::class, 'store'])
+        ->middleware(['can:export-coverage', 'throttle:3,10'])->name('exports.store');
+    Route::get('/reports/exports/{id}', [\App\Http\Controllers\ExportController::class, 'download'])
+        ->whereUuid('id')->middleware('can:export-coverage')->name('exports.download');
+    Route::get('/reports/outstanding', [ReportsController::class, 'outstanding'])->name('reports.outstanding');
     Route::post('/camps/{camp}/representative-invitation', [RepresentativeInvitationController::class, 'issue'])
         ->middleware('throttle:10,1')->name('assignments.invite');
     Route::delete('/camps/{camp}/representative-invitation', [RepresentativeInvitationController::class, 'revoke'])

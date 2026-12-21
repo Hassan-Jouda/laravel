@@ -1,16 +1,16 @@
 @props(['value'])
 @php
-$labels = [
-    'pending'=>'قيد المراجعة','under_review'=>'تحت التدقيق','needs_info'=>'بانتظار الاستكمال','approved'=>'معتمد','rejected'=>'مرفوض',
-    'active'=>'نشط','inactive'=>'غير نشط','closed'=>'مغلق','suspended'=>'موقوف','ended'=>'منتهٍ','unverified'=>'لم تُراجع','verified'=>'متحقق','needs_review'=>'بحاجة للتحقق',
-    'draft'=>'مسودة','planned'=>'مخطط','scheduled'=>'مجدول','ongoing'=>'جارٍ','completed'=>'مكتمل','cancelled'=>'ملغى',
-    'delivered'=>'تم التسليم','not_received'=>'لم يستلم','open'=>'مفتوحة','investigating'=>'قيد المعالجة','resolved'=>'تمت المعالجة',
-    'primary'=>'رئيسي','assistant'=>'مساعد','correction'=>'تصحيح بيانات','assistance'=>'مساعدة','conduct'=>'سلوك','other'=>'أخرى',
+$labels = array_map(fn($label) => __($label), \App\Models\Household::NEEDS) + [
+    'pending'=>__('قيد المراجعة'),'under_review'=>__('تحت التدقيق'),'needs_info'=>__('بانتظار الاستكمال'),'approved'=>__('معتمد'),'rejected'=>__('مرفوض'),
+    'active'=>__('نشط'),'inactive'=>__('غير نشط'),'closed'=>__('مغلق'),'suspended'=>__('موقوف'),'ended'=>__('منتهٍ'),'unverified'=>__('لم تُراجع'),'verified'=>__('متحقق'),'needs_review'=>__('بحاجة للتحقق'),
+    'draft'=>__('مسودة'),'planned'=>__('مخطط'),'scheduled'=>__('مجدول'),'ongoing'=>__('جارٍ'),'completed'=>__('مكتمل'),'cancelled'=>__('ملغى'),
+    'delivered'=>__('تم التسليم'),'not_received'=>__('لم يستلم'),'open'=>__('مفتوحة'),'investigating'=>__('قيد المعالجة'),'resolved'=>__('تمت المعالجة'),
+    'primary'=>__('رئيسي'),'assistant'=>__('مساعد'),'correction'=>__('تصحيح بيانات'),'assistance'=>__('مساعدة'),'conduct'=>__('سلوك'),'other'=>__('أخرى'),
 ];
 $tone = match ($value) {
     'approved','active','verified','delivered','resolved','completed' => 'green',
-    'pending','needs_info','needs_review','not_received','open' => 'amber',
-    'rejected','suspended','cancelled' => 'red',
+    'ongoing','investigating','scheduled','pending','needs_info','needs_review','not_received','open' => 'amber',
+    'medical','shelter','both','rejected','suspended','cancelled' => 'red',
     default => 'slate',
 };
 @endphp

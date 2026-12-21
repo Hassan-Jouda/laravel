@@ -1,0 +1,26 @@
+[sanad]
+user = sanad
+group = sanad
+listen = /run/php/sanad.sock
+listen.owner = www-data
+listen.mode = 0600
+pm = ondemand
+; Example for a small staging host. Recalculate from measured FPM PSS.
+pm.max_children = 4
+pm.process_idle_timeout = 20s
+pm.max_requests = 500
+request_terminate_timeout = 70s
+clear_env = yes
+php_admin_value[memory_limit] = 192M
+php_admin_value[max_execution_time] = 60
+php_admin_value[upload_max_filesize] = 2M
+php_admin_value[post_max_size] = 4M
+php_admin_flag[display_errors] = off
+php_admin_flag[expose_php] = off
+php_admin_flag[zend.exception_ignore_args] = on
+; Put these in the FPM SAPI php.ini, outside this pool file.
+; opcache.enable=1
+; opcache.memory_consumption=128
+; opcache.max_accelerated_files=20000
+; opcache.validate_timestamps=1
+; opcache.revalidate_freq=2

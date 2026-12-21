@@ -1,0 +1,2 @@
+# /etc/cron.d/sanad on exactly one scheduler host
+* * * * * sanad cd /srv/sanad/current && /usr/bin/php artisan schedule:run >> /dev/null

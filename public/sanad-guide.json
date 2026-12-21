@@ -1,0 +1,840 @@
+[
+    {
+        "section": 0,
+        "route": "apply",
+        "terms": [
+            "تسجيل مخيم",
+            "اسجل مخيم",
+            "سجل مخيم",
+            "مخيمي",
+            "طلب تسجيل",
+            "camp registration",
+            "register camp",
+            "apply",
+            "new camp",
+            "تسجيل مخيما",
+            "اسجل مخيما",
+            "تقديم مخيم",
+            "طلب مخيم",
+            "register shelter camp"
+        ],
+        "ar": [
+            "كيف أسجّل مخيمًا؟",
+            "افتح طلب تسجيل، وأدخل بيانات التواصل وصفة مقدم الطلب وموقع المخيم والعدد التقديري للأسر والسكان. انسخ رمز المتابعة بعد الإرسال."
+        ],
+        "en": [
+            "How do I register a camp?",
+            "Open the registration form. Enter your contact details, role, camp location and estimated household and resident counts. Copy the tracking code after submitting."
+        ]
+    },
+    {
+        "section": 0,
+        "route": "track",
+        "terms": [
+            "رمز المتابعة",
+            "متابعه",
+            "رقم الطلب",
+            "طلبى",
+            "طلبي",
+            "حالة الطلب",
+            "اتابع",
+            "كود",
+            "الرمز",
+            "track",
+            "status",
+            "tracking code",
+            "application status",
+            "lost code",
+            "شو صار بالطلب",
+            "وين وصل الطلب",
+            "طلبي وين",
+            "tracking"
+        ],
+        "ar": [
+            "كيف أتابع الطلب؟",
+            "أدخل رمز المتابعة في صفحة متابعة الطلب. تعرض الصفحة الحالة العامة فقط. إذا فقدت الرمز فتواصل مع الجهة التي تستقبل طلبات التسجيل."
+        ],
+        "en": [
+            "How can I track my application?",
+            "Enter your code on the tracking page. Only the application status is shown. If you lose the code, contact the organization handling registrations."
+        ]
+    },
+    {
+        "section": 0,
+        "route": "faq",
+        "terms": [
+            "تسجيل اسرة",
+            "اسجل اسرتي",
+            "تسجيل عائلة",
+            "اسجل عائلتي",
+            "تسجيل نفسي",
+            "سجل اسره",
+            "register family",
+            "my family",
+            "register household"
+        ],
+        "ar": [
+            "هل يمكن للأسرة التسجيل بنفسها؟",
+            "طلبات البوابة العامة مخصّصة للمخيمات والجمعيات. تواصل مع مندوب المخيم لتسجيل أسرتك أو تصحيح بياناتها."
+        ],
+        "en": [
+            "Can households register directly?",
+            "The public portal accepts camp and association applications. Contact your camp representative to register your household or correct its details."
+        ]
+    },
+    {
+        "section": 0,
+        "route": "login.portal",
+        "terms": [
+            "مندوب",
+            "المندوبين",
+            "مندوبين",
+            "تفعيل",
+            "دعوة",
+            "invitation",
+            "representative",
+            "delegate",
+            "activate"
+        ],
+        "ar": [
+            "كيف أحصل على حساب مندوب؟",
+            "بعد مراجعة التفويض يرسل المدير دعوة لتفعيل الحساب. افتح الرابط خلال ٢٤ ساعة واختر كلمة مرور خاصة بك."
+        ],
+        "en": [
+            "How do I get a representative account?",
+            "After checking your authorization, an administrator sends you an invitation. Open it within 24 hours and choose a personal password."
+        ]
+    },
+    {
+        "section": 0,
+        "route": "login",
+        "terms": [
+            "اعتماد الجمعية",
+            "موافقة",
+            "حساب الجمعية",
+            "association approval",
+            "association account"
+        ],
+        "ar": [
+            "متى يصبح حساب الجمعية متاحًا؟",
+            "يمكن لمدير الجمعية الدخول بعد اعتماد الطلب. ينشئ المدير حسابات موظفيه، ويغيّر كل موظف كلمة مروره المؤقتة عند أول دخول."
+        ],
+        "en": [
+            "When can I use my association account?",
+            "The manager can sign in after approval and create staff accounts. Each staff member changes their temporary password at first sign-in."
+        ]
+    },
+    {
+        "section": 1,
+        "route": "camps",
+        "terms": [
+            "بحث",
+            "ابحث",
+            "ادور",
+            "هوية",
+            "الهويه",
+            "رمز الاسرة",
+            "بحث عن اسرة",
+            "اسم رب الاسرة",
+            "find household",
+            "household code",
+            "search",
+            "id number",
+            "find family"
+        ],
+        "ar": [
+            "كيف أبحث عن أسرة؟",
+            "للمخوّلين بالوصول إلى السجلات، استخدم الاسم الكامل لرب الأسرة أو الاسم المرجعي أو جزءًا من رمز الأسرة. يمكن البحث برقم الهوية الكامل إذا حُفظت بصمته مسبقًا."
+        ],
+        "en": [
+            "How do I find a household?",
+            "Authorized registry users can enter the full name of the head of household, the reference name or part of the household code. Full ID search requires a previously saved matching token."
+        ]
+    },
+    {
+        "section": 1,
+        "route": "urgent",
+        "terms": [
+            "حالة عاجلة",
+            "عاجل",
+            "طارئ",
+            "طارئة",
+            "احتياج",
+            "عاجلة",
+            "الاحتياجات",
+            "مأوى",
+            "طبي",
+            "طبية",
+            "خيمة",
+            "urgent",
+            "medical",
+            "shelter",
+            "emergency",
+            "tent"
+        ],
+        "ar": [
+            "كيف أتابع حالة عاجلة؟",
+            "حدّد الاحتياج الطبي أو المأوى أو كليهما في ملف الأسرة. تظهر الأسرة في قائمة الاحتياجات العاجلة إلى أن تحدّث الحالة. المنصة ليست خدمة استجابة للطوارئ."
+        ],
+        "en": [
+            "How do I follow up on an urgent need?",
+            "Select medical assistance, shelter or both in the household record. The household stays on the urgent list until the need is updated. Sanad is not an emergency response service."
+        ]
+    },
+    {
+        "section": 1,
+        "route": "faq",
+        "terms": [
+            "استحقاق",
+            "مستحق",
+            "التحقق",
+            "مساعدة",
+            "مساعدات",
+            "مؤهل",
+            "eligibility",
+            "eligible",
+            "qualify",
+            "verified",
+            "receive aid"
+        ],
+        "ar": [
+            "هل التحقق يضمن الحصول على المساعدة؟",
+            "يؤكد التحقق مراجعة البيانات. تحدد كل حملة الأسر المدرجة في قائمة التوزيع وفق معاييرها."
+        ],
+        "en": [
+            "Does verification guarantee aid?",
+            "Verification confirms that the information was reviewed. Each campaign selects households according to its own criteria."
+        ]
+    },
+    {
+        "section": 1,
+        "route": "distribution",
+        "terms": [
+            "ايصال",
+            "ايصالات",
+            "الايصال",
+            "طباعة",
+            "اطبع",
+            "print",
+            "receipt",
+            "pdf"
+        ],
+        "ar": [
+            "كيف أطبع إيصالًا؟",
+            "يفتح المدير أو موظف التوزيع المكلّف الفعالية ثم يختار عرض الإيصال بعد تأكيد التسليم، ويستخدم زر الطباعة."
+        ],
+        "en": [
+            "How can I print a receipt?",
+            "After confirming delivery, the administrator or assigned distribution officer opens the event, selects View receipt, then Print receipt."
+        ]
+    },
+    {
+        "section": 1,
+        "route": "association.workspace",
+        "terms": [
+            "السجل المشترك",
+            "مشترك",
+            "سجل المخيم",
+            "shared",
+            "privacy",
+            "history"
+        ],
+        "ar": [
+            "لماذا لا يظهر اسم الأسرة في السجل المشترك؟",
+            "ترى الجمعيات المساعدات المسلّمة للمخيم وكمياتها وتواريخها. تفاصيل الأسر متاحة للمخولين في سجل الأسر فقط."
+        ],
+        "en": [
+            "Why are household names missing from shared records?",
+            "Associations see the aid type, quantity and delivery date for each camp. Only authorized registry users see household details."
+        ]
+    },
+    {
+        "section": 2,
+        "route": "profile",
+        "terms": [
+            "صورتي",
+            "صورة",
+            "الملف الشخصي",
+            "بروفايل",
+            "ملفي",
+            "كلمة المرور",
+            "كلمة السر",
+            "باسورد",
+            "تغيير اسمي",
+            "تعديل بياناتي",
+            "profile",
+            "photo",
+            "avatar",
+            "password",
+            "picture",
+            "change name",
+            "باسوورد",
+            "تغير الاسم",
+            "صورتي الشخصية"
+        ],
+        "ar": [
+            "كيف أغيّر صورتي أو كلمة المرور؟",
+            "اضغط على صورتك أو الأحرف الأولى من اسمك في الشريط العلوي. عدّل بياناتك أو اختر تغيير كلمة المرور."
+        ],
+        "en": [
+            "How do I change my picture or password?",
+            "Select your photo or initials in the top bar. Edit your details or choose Change password."
+        ]
+    },
+    {
+        "section": 2,
+        "route": "messages",
+        "terms": [
+            "رسالة",
+            "رسائل",
+            "شات",
+            "اراسل",
+            "محادثة",
+            "محادثات",
+            "ابعث",
+            "الادمن",
+            "chat",
+            "admin",
+            "messages",
+            "message",
+            "contact",
+            "مراسلة",
+            "ادارة",
+            "راسل",
+            "راسل المدير",
+            "chat admin",
+            "اراسل الادمن"
+        ],
+        "ar": [
+            "من يمكنه مراسلتي؟",
+            "تتواصل الحسابات مع الإدارة والدعم. ويمكن للجمعيات المعتمدة والمندوبين المكلّفين بمخيمات نشطة تبادل الرسائل الخاصة."
+        ],
+        "en": [
+            "Who can message me?",
+            "All accounts can contact administrators and support. Approved associations and representatives assigned to active camps can exchange private messages."
+        ]
+    },
+    {
+        "section": 2,
+        "route": "messages",
+        "terms": [
+            "الدعم الفني",
+            "الدعم",
+            "دعم",
+            "مشكلة",
+            "مشكله",
+            "اتواصل",
+            "مساعدة فنية",
+            "support",
+            "issue",
+            "problem",
+            "technical help",
+            "contact support",
+            "technical support",
+            "اتواصل الدعم"
+        ],
+        "ar": [
+            "كيف أتواصل مع الدعم الفني؟",
+            "بعد تسجيل الدخول افتح المحادثات واختر الدعم الفني. اذكر الصفحة والمشكلة دون إرسال بيانات الأسر أو كلمات المرور."
+        ],
+        "en": [
+            "How do I contact technical support?",
+            "Sign in, open Messages and select Technical support. Describe the issue and the page without sending household data or passwords."
+        ]
+    },
+    {
+        "section": 2,
+        "route": "faq",
+        "terms": [
+            "دون اتصال",
+            "بدون نت",
+            "انقطاع",
+            "انترنت",
+            "offline",
+            "connection",
+            "internet"
+        ],
+        "ar": [
+            "هل تعمل المنصة دون اتصال؟",
+            "تحتاج المنصة إلى اتصال بالخادم للحفظ والمراسلة. عند انقطاع الاتصال تحقّق من السجل عند عودته قبل إعادة إدخال أي تسليم."
+        ],
+        "en": [
+            "Can I work offline?",
+            "Saving and messaging require a connection to the server. If disconnected, check the records after reconnecting before recording any delivery again."
+        ]
+    },
+    {
+        "section": 3,
+        "route": "associations.apply",
+        "terms": [
+            "تسجيل جمعية",
+            "اسجل جمعية",
+            "جمعيتي",
+            "جمعية جديدة",
+            "جمعيه",
+            "register association",
+            "new association",
+            "ngo",
+            "charity",
+            "apply association",
+            "register ngo",
+            "تقديم جمعية",
+            "جمعيه خيرية"
+        ],
+        "ar": [
+            "كيف أسجّل جمعية؟",
+            "من البوابة اختر تسجيل جمعية. أدخل بيانات التسجيل الرسمي ومسؤول الحساب ثم أرسل الطلب للمراجعة. بعد الاعتماد ادخل من بوابة موظفي الجمعية."
+        ],
+        "en": [
+            "How do I register an association?",
+            "Select Register an association on the portal. Enter registration and manager details and submit the application. After approval, sign in through Association staff."
+        ]
+    },
+    {
+        "section": 3,
+        "route": "distribution",
+        "terms": [
+            "تسليم",
+            "توزيع",
+            "اسلم",
+            "استلام",
+            "الفعاليات",
+            "طرود",
+            "تأكيد الاستلام",
+            "deliver",
+            "delivery",
+            "distribution",
+            "distribute",
+            "parcels",
+            "استلام مساعدة",
+            "تسليم مساعدة"
+        ],
+        "ar": [
+            "كيف أسجّل تسليم مساعدة؟",
+            "لموظف التوزيع المكلّف، افتح فعاليات التوزيع واختر الفعالية الجارية. ابحث برمز الأسرة وراجع الكمية وحالة الاستلام. اضغط تأكيد الاستلام بعد التسليم الفعلي فقط."
+        ],
+        "en": [
+            "How do I record a delivery?",
+            "As the assigned officer, open Distribution events, select the ongoing event and find the household code. Check the quantity and status. Confirm delivery only after handing over the aid."
+        ]
+    },
+    {
+        "section": 3,
+        "route": "complaints",
+        "terms": [
+            "شكوى",
+            "شكوي",
+            "شكاوى",
+            "تصحيح",
+            "خطأ",
+            "اشتكی",
+            "تعديل بيانات الاسرة",
+            "complaint",
+            "correction",
+            "correct data",
+            "اشتكي",
+            "اشتكاء"
+        ],
+        "ar": [
+            "كيف أقدّم شكوى أو أصحّح بيانات؟",
+            "من الشكاوى والتصحيحات اختر تسجيل شكوى. حدّد المخيم والتصنيف وأدخل وصفًا مختصرًا، ثم تابع الحالة من القائمة. إذا لم تكن لديك صلاحية تواصل مع المندوب."
+        ],
+        "en": [
+            "How do I file a complaint or correction?",
+            "Open Complaints and corrections and select New complaint. Choose a camp and category, enter a brief description and submit. Follow its status in the list. If you lack access, contact your camp representative."
+        ]
+    },
+    {
+        "section": 3,
+        "route": "faq",
+        "terms": [
+            "اللغة",
+            "انجليزي",
+            "عربي",
+            "دارك",
+            "فاتح",
+            "غامق",
+            "الوضع الليلي",
+            "داكن",
+            "مظهر",
+            "language",
+            "english",
+            "arabic",
+            "dark",
+            "light",
+            "theme",
+            "انجليزى",
+            "انقلش",
+            "انكليزي",
+            "انجليزية",
+            "عربية",
+            "ليل",
+            "نهاري"
+        ],
+        "ar": [
+            "كيف أغيّر اللغة أو المظهر؟",
+            "استخدم زر English أو العربية في أعلى الصفحة لتبديل اللغة. اضغط رمز القمر أو الشمس لتبديل المظهر. يُحفظ اختيارك على هذا الجهاز."
+        ],
+        "en": [
+            "How do I switch language or theme?",
+            "Use the English or العربية button in the header. Select the moon or sun icon to switch the theme. Your preferences are saved on this device."
+        ]
+    },
+    {
+        "section": 3,
+        "route": "reports",
+        "terms": [
+            "التغطية",
+            "تقرير",
+            "تقارير",
+            "لم تستلم",
+            "ما استلمت",
+            "احصائيات",
+            "coverage",
+            "reports",
+            "report",
+            "csv",
+            "not received"
+        ],
+        "ar": [
+            "كيف أتابع التغطية والأسر التي لم تستلم؟",
+            "للمدير ومسؤول التسجيل، افتح التقارير وحدّد المنطقة والحملة. اضغط متابعة الأسر لعرض الرموز التي لا تملك إيصالًا مؤكدًا ضمن النطاق المحدد."
+        ],
+        "en": [
+            "How can I track households still waiting for aid?",
+            "Administrators and registration officers can open Reports and select an area and campaign. Choose Follow up to see household codes without a confirmed receipt in that selection."
+        ]
+    },
+    {
+        "section": 3,
+        "route": "about",
+        "terms": [
+            "عن سند",
+            "شو سند",
+            "ما هي سند",
+            "شو بتقدم",
+            "خدمات",
+            "خدماتكم",
+            "ما هو سند",
+            "about",
+            "services",
+            "what is sanad",
+            "how to use sanad",
+            "كيف استخدم سند",
+            "الموقع",
+            "كيف استخدم المنصة",
+            "شو بتعمل"
+        ],
+        "ar": [
+            "ما هي منصة سند؟",
+            "سند تساعد المخيمات والجمعيات في غزة على تسجيل الأسر ومتابعة الاحتياجات وتنسيق توزيع المساعدات. ابدأ بالتسجيل أو اختر بوابة حسابك الحالي."
+        ],
+        "en": [
+            "What is Sanad?",
+            "Sanad helps camps and associations in Gaza register households, track needs and coordinate deliveries. Apply to register or sign in to your existing workspace."
+        ]
+    },
+    {
+        "section": 3,
+        "route": "login",
+        "terms": [
+            "دخول",
+            "تسجيل الدخول",
+            "اسجل دخول",
+            "ادخل",
+            "نسيت",
+            "استعادة",
+            "نسيان",
+            "ناسي",
+            "تسجيل دخول",
+            "login",
+            "sign in",
+            "log in",
+            "forgot",
+            "reset password",
+            "نسيت كلمة المرور",
+            "نسيت كلمة السر",
+            "ناسي كلمة المرور",
+            "نسيت الباسورد",
+            "نسيت باسوورد",
+            "ناسي كلمة السر",
+            "استعادة كلمة المرور",
+            "استرجاع كلمة المرور",
+            "forgot password",
+            "forgotten password",
+            "lost password"
+        ],
+        "ar": [
+            "كيف أدخل إلى حسابي؟",
+            "اختر بوابة مناديب المخيمات للمندوب أو بوابة موظفي الجمعية لباقي الحسابات. أدخل بريدك وكلمة المرور. إذا نسيتها تواصل مع مسؤول حسابك. لا تكتبها هنا."
+        ],
+        "en": [
+            "How do I sign in?",
+            "Representatives use the camp portal. Other accounts use Association staff. Enter your email and password there. If you forgot your password, contact your account administrator. Never share passwords here."
+        ]
+    },
+    {
+        "section": 3,
+        "route": "camps",
+        "terms": [
+            "اضافة اسرة",
+            "اضيف اسرة",
+            "اضيف عائلة",
+            "اضافة عائلة",
+            "add household",
+            "add family"
+        ],
+        "ar": [
+            "كيف أضيف أسرة بصفتي مندوبًا؟",
+            "افتح المخيمات والأسر، اختر المخيم المكلّف به ثم إضافة أسرة. أدخل الاسم المرجعي ورمز المأوى والعدد وأي احتياج عاجل. بعد الحفظ أضف الأفراد من سجل الأسرة."
+        ],
+        "en": [
+            "How do I add a household as a representative?",
+            "Open Camps and households, choose an assigned camp and select Add household. Enter the reference name, shelter code, size and any urgent needs. Save, then add members in the household record."
+        ]
+    },
+    {
+        "section": 3,
+        "route": "campaigns",
+        "terms": [
+            "حملة",
+            "حملات",
+            "التخصيص",
+            "حمله",
+            "campaign",
+            "allocation"
+        ],
+        "ar": [
+            "كيف أنشئ حملة؟",
+            "من حساب المدير افتح حملات المساعدات. عرّف نوع المساعدة وأنشئ حملة بميزانية ومعايير، ثم خصّص وحدات لكل مخيم وعيّن الموظف. بعد التخطيط والتفعيل يمكنك فتح الفعاليات."
+        ],
+        "en": [
+            "How do I create a campaign?",
+            "As an administrator, open Aid campaigns. Add an aid type, create a campaign with a budget and criteria, allocate units to camps and assign officers. Plan and activate the campaign before opening events."
+        ]
+    },
+    {
+        "section": 3,
+        "route": "association.staff",
+        "terms": [
+            "موظف",
+            "موظفين",
+            "موظفو الجمعية",
+            "موظف جديد",
+            "staff",
+            "employee"
+        ],
+        "ar": [
+            "كيف أضيف موظفًا للجمعية؟",
+            "لمدير الجمعية، افتح موظفو الجمعية ثم إضافة موظف. أدخل الاسم والبريد وكلمة مرور مؤقتة. يغيّر الموظف كلمة المرور عند أول دخول."
+        ],
+        "en": [
+            "How do I add a staff member?",
+            "As an association manager, open Association staff and select Add staff member. Enter a name, email and temporary password. Staff must change the password at their first sign-in."
+        ]
+    },
+    {
+        "section": 3,
+        "route": "needs",
+        "terms": [
+            "احتياج",
+            "تعهد",
+            "بدي انشر احتياج",
+            "pledge",
+            "needs"
+        ],
+        "ar": [
+            "كيف أنشر احتياج وأتابع التعهدات؟",
+            "اختر المخيم والصنف والكمية والتاريخ. تتعهد الجمعية بالمتاح ويؤكد المخيم ما وصل فعليًا فقط."
+        ],
+        "en": [
+            "How do I coordinate a need?",
+            "Choose a camp, item, quantity and due date. Associations pledge available quantities. Confirm only what arrived."
+        ],
+        "context": true
+    },
+    {
+        "section": 3,
+        "route": "stock",
+        "terms": [
+            "مخزن",
+            "دفعة",
+            "مستودع",
+            "جرد",
+            "warehouse",
+            "inventory"
+        ],
+        "ar": [
+            "كيف أعمل جرد للمخزن؟",
+            "افتح الدفعة واختر جرد فعلي وأدخل الرصيد الذي عددته، ثم راجع الفرق في سجل الحركات."
+        ],
+        "en": [
+            "How do I count stock?",
+            "Choose a lot and Physical count, enter the counted balance and review the change in movement history."
+        ],
+        "context": true
+    },
+    {
+        "section": 3,
+        "route": "camps",
+        "terms": [
+            "بطاقة الأسرة",
+            "بطاقه",
+            "ضاعت البطاقة",
+            "household card",
+            "lost card"
+        ],
+        "ar": [
+            "شو أعمل لو ضاعت بطاقة الأسرة؟",
+            "افتح ملف الأسرة من المخيم واستبدل البطاقة لإلغاء القديمة. سلّم البديلة للأسرة مباشرة."
+        ],
+        "en": [
+            "What if a household card is lost?",
+            "Open the household profile from its camp and replace the card to invalidate the old one. Hand the replacement directly to the family."
+        ],
+        "context": true
+    },
+    {
+        "section": 3,
+        "route": "map",
+        "terms": [
+            "خريطة",
+            "مخطط",
+            "وين الخيمة",
+            "tent",
+            "diagram"
+        ],
+        "ar": [
+            "وين بلاقي الخيمة؟",
+            "اختر المخيم والقطاع من المخطط. أضف الصف والعمود من ملف الأسرة. المخطط تقريبي."
+        ],
+        "en": [
+            "Where is the tent?",
+            "Select the camp and sector in the diagram. Set row and column in the household profile. Positions are approximate."
+        ],
+        "context": true
+    },
+    {
+        "section": 3,
+        "route": "center",
+        "terms": [
+            "تذكرة",
+            "اعلان",
+            "اشعار",
+            "ticket",
+            "announcement"
+        ],
+        "ar": [
+            "كيف أفتح تذكرة للدعم؟",
+            "من الإشعارات والدعم اكتب وصف المشكلة دون بيانات شخصية. تابع الرد وقيّمه من تذاكر الدعم."
+        ],
+        "en": [
+            "How do I open a support ticket?",
+            "Describe the problem without personal details in Notifications and support. Read and rate the response under tickets."
+        ],
+        "context": true
+    },
+    {
+        "section": 3,
+        "route": "insights",
+        "terms": [
+            "مقارنة",
+            "تحليل الفترات",
+            "اكسل",
+            "excel",
+            "compare"
+        ],
+        "ar": [
+            "كيف أقارن التوزيع بين فترتين؟",
+            "اختر تاريخ النهاية وعدد الأيام للمقارنة بالفترة السابقة المساوية لها. يمكنك تنزيل النتائج بصيغة Excel."
+        ],
+        "en": [
+            "How do I compare periods?",
+            "Set the end date and duration to compare with the preceding equal period. Download the results as Excel."
+        ],
+        "context": true
+    },
+    {
+        "section": 3,
+        "route": "security",
+        "terms": [
+            "مصادقة",
+            "تحقق بخطوتين",
+            "رمز الاسترداد",
+            "2fa",
+            "totp",
+            "authenticator"
+        ],
+        "ar": [
+            "كيف أحمي حسابي بخطوتين؟",
+            "من أمان الحساب ابدأ التفعيل وأدخل المفتاح في تطبيق المصادقة ثم أكد بالرمز واحفظ رمز الاسترداد بمكان آمن."
+        ],
+        "en": [
+            "How do I set up two-factor authentication?",
+            "Start setup in Account security, enter the key in an authenticator app, confirm the code and store the recovery code safely."
+        ],
+        "context": true
+    },
+    {
+        "section": 3,
+        "route": "preferences",
+        "terms": [
+            "تخصيص",
+            "تكبير",
+            "توفير البيانات",
+            "وضع الميدان",
+            "field mode",
+            "font size"
+        ],
+        "ar": [
+            "كيف أكبر الخط بالميدان؟",
+            "من تخصيص الواجهة اختر حجم الخط وفعّل وضع الميدان والتباين المرتفع ثم احفظ."
+        ],
+        "en": [
+            "How do I enlarge text in the field?",
+            "Choose font size, field mode and high contrast in Interface preferences, then save."
+        ],
+        "context": true
+    },
+    {
+        "section": 3,
+        "route": "distribution",
+        "terms": [
+            "جزئي",
+            "كاميرا",
+            "مسح",
+            "qr",
+            "partial",
+            "scan"
+        ],
+        "ar": [
+            "كيف أسجل تسليم جزئي؟",
+            "افتح الفعالية وامسح البطاقة أو أدخل رمزها. راجع الأسرة واختر تسليم جزئي وأدخل وحدات هذه الدفعة فقط."
+        ],
+        "en": [
+            "How do I record partial delivery?",
+            "Open the event and scan or enter the card code. Verify the household, choose partial delivery and enter only the units handed over now."
+        ],
+        "context": true
+    },
+    {
+        "section": 3,
+        "route": "faq",
+        "terms": [
+            "خطأ",
+            "مش راضي يحفظ",
+            "لم يتم الحفظ",
+            "error",
+            "validation"
+        ],
+        "ar": [
+            "ليش ما انحفظ النموذج؟",
+            "راجع الحقول المعلّمة واتصالك. إذا انقطع الاتصال بعد الإرسال تحقق من السجل قبل تكرار العملية."
+        ],
+        "en": [
+            "Why did saving fail?",
+            "Check highlighted fields and your connection. If interrupted after submitting, check the record before trying again."
+        ],
+        "context": true
+    }
+]

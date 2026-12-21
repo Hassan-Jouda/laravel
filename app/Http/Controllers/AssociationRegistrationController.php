@@ -27,7 +27,7 @@ class AssociationRegistrationController extends Controller
         ]);
         $email = mb_strtolower($data['email']);
         Access::require(! User::whereRaw('LOWER(email) = ?', [$email])->exists(),
-            'email', 'تعذّر استخدام هذا البريد للتسجيل. تواصل مع إدارة النظام.');
+            'email', __('تعذّر استخدام هذا البريد للتسجيل. تواصل مع إدارة النظام.'));
 
         try {
             DB::transaction(function () use ($data, $email) {
@@ -45,19 +45,21 @@ class AssociationRegistrationController extends Controller
                 Access::audit('association.requested', 'association', $association->id);
             }, 3);
         } catch (UniqueConstraintViolationException) {
-            return back()->withErrors(['registration_number' => 'تعذّر تسجيل هذا الطلب. تحقق من البيانات أو تواصل مع إدارة النظام.'])
+            return back()->withErrors(['registration_number' => __('تعذّر تسجيل هذا الطلب. تحقق من البيانات أو تواصل مع إدارة النظام.')])
                 ->withInput($request->except('password', 'password_confirmation'));
         }
 
         return redirect()->route('login.portal', 'association')
-            ->with('success', 'وصل طلب الجمعية. يمكنك الدخول بالبريد وكلمة المرور بعد اعتماد إدارة النظام.');
+            ->with('success', __('وصل طلب الجمعية. يمكنك الدخول بالبريد وكلمة المرور بعد اعتماد إدارة النظام.'));
     }
 
-    public function index()
+    public function index(Request $request)
     {
         Access::only('admin');
-        $items = Association::with('manager')->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
-            ->latest('id')->paginate(15);
+        $filters = $request->validate(['association_id' => 'nullable|integer|exists:associations,id']);
+        $items = Association::with('manager')->when(isset($filters['association_id']), fn ($q) => $q->whereKey($filters['association_id']))
+            ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
+            ->latest('id')->paginate(15)->appends($filters);
 
         return view('associations.review', compact('items'));
     }
@@ -74,7 +76,7 @@ class AssociationRegistrationController extends Controller
                 'approved' => ['suspended'],
                 default => [],
             };
-            Access::require(in_array($data['status'], $next, true), 'status', 'الإجراء غير متاح لحالة الطلب الحالية.');
+            Access::require(in_array($data['status'], $next, true), 'status', __('الإجراء غير متاح لحالة الطلب الحالية.'));
             if ($data['status'] === 'approved' && in_array($association->status, ['pending', 'rejected'], true)) {
                 $association->manager()->firstOrFail()->update(['status' => 'active']);
             }
@@ -86,6 +88,6 @@ class AssociationRegistrationController extends Controller
             Access::audit('association.'.$data['status'], 'association', $association->id);
         }, 3);
 
-        return back()->with('success', 'تم تحديث حالة الجمعية.');
+        return back()->with('success', __('تم تحديث حالة الجمعية.'));
     }
 }

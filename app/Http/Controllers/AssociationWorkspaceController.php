@@ -8,6 +8,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Rules\AccountPassword;
 use App\Support\Access;
+use App\Support\Submission;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
@@ -19,16 +20,22 @@ class AssociationWorkspaceController extends Controller
     {
         Access::only('admin', 'association_manager', 'association_staff');
         $data = $request->validate(['q' => 'nullable|string|max:120']);
-        $items = Camp::with('area')->when($data['q'] ?? null, fn ($query, $term) => $query
+        $items = Camp::select('id','name','area_id','status','camp_code')->with('area:id,name')->when($data['q'] ?? null, fn ($query, $term) => $query
             ->where(fn ($camp) => $camp->where('name', 'like', '%'.$term.'%')->orWhere('camp_code', $term)))
             ->orderBy('name')->orderBy('id')->paginate(18)->withQueryString();
 
         return view('associations.workspace', compact('items'));
     }
 
-    public function camp(Camp $camp)
+    public function camp(Request $request, Camp $camp)
     {
         Access::only('admin', 'association_manager', 'association_staff');
+        $filters = $request->validate([
+            'aid' => 'nullable|string|max:140',
+            'source' => 'nullable|string|in:sanad,associations',
+            'from' => 'nullable|date_format:Y-m-d',
+            'to' => 'nullable|date_format:Y-m-d'.($request->filled('from') ? '|after_or_equal:from' : ''),
+        ], ['to.after_or_equal' => __('يجب ألا يسبق تاريخ النهاية تاريخ البداية.')]);
         $camp->load('area');
         $oldDistributions = DB::table('distribution_records as records')
             ->join('distribution_events as events', 'events.id', '=', 'records.event_id')
@@ -36,19 +43,33 @@ class AssociationWorkspaceController extends Controller
             ->join('aid_campaigns as campaigns', 'campaigns.id', '=', 'allocations.campaign_id')
             ->join('aid_types as types', 'types.id', '=', 'campaigns.aid_type_id')
             ->where('allocations.camp_id', $camp->id)->where('records.status', 'delivered')
-            ->selectRaw('events.id, NULL as association_id, NULL as association_name, types.name as aid_name, types.unit, campaigns.title as details')
+            ->selectRaw('events.id, NULL as pledge_id, NULL as association_id, NULL as association_name, types.name as aid_name, types.unit, campaigns.title as details')
             ->selectRaw('SUM(records.units_received) as quantity, COUNT(*) as households_reached, COALESCE(MIN(records.received_at), events.event_date) as delivered_at')
             ->groupBy('events.id', 'events.event_date', 'types.name', 'types.unit', 'campaigns.title');
         $associationDistributions = DB::table('association_deliveries as deliveries')
             ->join('associations', 'associations.id', '=', 'deliveries.association_id')
             ->where('deliveries.camp_id', $camp->id)->whereNull('deliveries.cancelled_at')
-            ->select(['deliveries.id', 'deliveries.association_id', 'associations.name as association_name',
+            ->select(['deliveries.id','deliveries.pledge_id', 'deliveries.association_id', 'associations.name as association_name',
                 'deliveries.aid_name', 'deliveries.unit', 'deliveries.details', 'deliveries.quantity',
                 'deliveries.households_reached', 'deliveries.delivered_at']);
-        $history = DB::query()->fromSub($oldDistributions->unionAll($associationDistributions), 'history')
-            ->orderByDesc('delivered_at')->orderByDesc('association_id')->orderByDesc('id')->paginate(20);
+        $query = DB::query()->fromSub($oldDistributions->unionAll($associationDistributions), 'history');
+        if ($request->filled('aid')) {
+            $term = strtr($filters['aid'], ['!' => '!!', '%' => '!%', '_' => '!_']);
+            $query->whereRaw("aid_name LIKE ? ESCAPE '!'", ['%'.$term.'%']);
+        }
+        if ($request->filled('source')) {
+            $query->whereNull('association_id', 'and', $filters['source'] === 'associations');
+        }
+        if (isset($filters['from'])) {
+            $query->where('delivered_at', '>=', CarbonImmutable::parse($filters['from'], 'Asia/Gaza')->utc());
+        }
+        if (isset($filters['to'])) {
+            $query->where('delivered_at', '<', CarbonImmutable::parse($filters['to'], 'Asia/Gaza')->addDay()->utc());
+        }
+        $history = $query->orderByDesc('delivered_at')->orderByDesc('association_id')->orderByDesc('id')
+            ->paginate(20)->appends($filters);
 
-        return view('associations.camp', compact('camp', 'history'));
+        return view('associations.camp', compact('camp', 'history', 'filters'));
     }
 
     public function storeDelivery(Request $request, Camp $camp)
@@ -60,18 +81,25 @@ class AssociationWorkspaceController extends Controller
             'delivered_at' => 'required|date_format:Y-m-d\TH:i', 'details' => 'nullable|string|max:500',
         ]);
         $deliveredAt = CarbonImmutable::createFromFormat('!Y-m-d\TH:i', $data['delivered_at'], 'Asia/Gaza')->utc();
-        Access::require(! $deliveredAt->isFuture(), 'delivered_at', 'أدخل وقت تسليم تم بالفعل.');
+        Access::require(! $deliveredAt->isFuture(), 'delivered_at', __('أدخل وقت تسليم تم بالفعل.'));
 
-        DB::transaction(function () use ($association, $camp, $data, $deliveredAt) {
+        DB::transaction(function () use ($association, $camp, $data, $deliveredAt, $request) {
             $association = $this->lockApproved($association);
             $camp = Camp::lockForUpdate()->findOrFail($camp->id);
-            Access::require($camp->status === 'active', 'camp', 'يتاح تسجيل المساعدة للمخيمات النشطة.');
+            Access::require($camp->status === 'active', 'camp', __('يتاح تسجيل المساعدة للمخيمات النشطة.'));
             $data['delivered_at'] = $deliveredAt;
-            $delivery = $association->deliveries()->create($data + ['camp_id' => $camp->id, 'recorded_by' => auth()->id()]);
-            Access::audit('association.delivery_recorded', 'association_delivery', $delivery->id);
+            $id = Submission::record($request, $camp->id, 'association.delivery_recorded', 'association_delivery', $data,
+                fn () => $association->deliveries()->create($data + ['camp_id' => $camp->id, 'recorded_by' => auth()->id()])->id);
+            Access::require($association->deliveries()->whereKey($id)->where('camp_id', $camp->id)->whereNull('cancelled_at')->exists(),
+                'submission_key', app()->isLocale('ar') ? 'أُلغي هذا التسليم. راجع السجل.' : 'This delivery was cancelled. Check the history.');
         }, 3);
 
-        return back()->with('success', 'تم تسجيل المساعدة في سجل المخيم المشترك.');
+        if ($request->header('X-Sanad-Form') === 'confirm') {
+            $request->session()->flash('success', __('تم تسجيل المساعدة في سجل المخيم المشترك.'));
+            return response()->json(['confirmed' => true]);
+        }
+
+        return back()->with('success', __('تم تسجيل المساعدة في سجل المخيم المشترك.'));
     }
 
     public function cancelDelivery(Camp $camp, int $delivery)
@@ -80,13 +108,14 @@ class AssociationWorkspaceController extends Controller
         DB::transaction(function () use ($association, $camp, $delivery) {
             $association = $this->lockApproved($association);
             $row = $association->deliveries()->where('camp_id', $camp->id)->lockForUpdate()->findOrFail($delivery);
+            Access::require(!$row->pledge_id, 'delivery', __('هذا التسليم مؤكد من المخيم.'));
             if ($row->cancelled_at === null) {
                 $row->update(['cancelled_at' => now()]);
                 Access::audit('association.delivery_cancelled', 'association_delivery', $row->id);
             }
         }, 3);
 
-        return back()->with('success', 'أُلغي السجل من العرض المشترك.');
+        return back()->with('success', __('أُلغي السجل من العرض المشترك.'));
     }
 
     public function staff()
@@ -107,7 +136,7 @@ class AssociationWorkspaceController extends Controller
             'password' => ['bail', 'required', new AccountPassword],
         ]);
         $data['email'] = mb_strtolower($data['email']);
-        Access::require(! User::whereRaw('LOWER(email) = ?', [$data['email']])->exists(), 'email', 'تعذّر استخدام هذا البريد.');
+        Access::require(! User::whereRaw('LOWER(email) = ?', [$data['email']])->exists(), 'email', __('تعذّر استخدام هذا البريد.'));
         try {
             DB::transaction(function () use ($association, $data) {
                 $association = $this->lockApproved($association);
@@ -118,10 +147,10 @@ class AssociationWorkspaceController extends Controller
                 Access::audit('association.staff_created', 'user', $user->id);
             }, 3);
         } catch (UniqueConstraintViolationException) {
-            return back()->withErrors(['email' => 'تعذّر استخدام هذا البريد.']);
+            return back()->withErrors(['email' => __('تعذّر استخدام هذا البريد.')]);
         }
 
-        return back()->with('success', 'أُنشئ حساب الموظف. سيختار كلمة مرور جديدة عند أول دخول.');
+        return back()->with('success', __('أُنشئ حساب الموظف. سيختار كلمة مرور جديدة عند أول دخول.'));
     }
 
     public function updateStaff(Request $request, int $employee)
@@ -131,6 +160,7 @@ class AssociationWorkspaceController extends Controller
             'full_name' => 'required|string|max:150',
             'phone' => ['nullable', 'string', 'regex:/^[+\d ()-]{7,25}$/u'],
             'status' => 'required|in:active,suspended',
+            'stock_access'=>'sometimes|boolean','insights_access'=>'sometimes|boolean',
             'password' => ['nullable', new AccountPassword],
         ]);
         DB::transaction(function () use ($association, $employee, $data) {
@@ -149,19 +179,23 @@ class AssociationWorkspaceController extends Controller
             Access::audit('association.staff_updated', 'user', $user->id);
         }, 3);
 
-        return back()->with('success', 'تم تحديث حساب الموظف.');
+        return back()->with('success', __('تم تحديث حساب الموظف.'));
     }
 
     public function password()
     {
-        Access::only('association_staff', 'association_manager');
+        if (request()->routeIs('association.*')) {
+            Access::only('association_staff', 'association_manager');
+        }
 
         return view('associations.password');
     }
 
     public function changePassword(Request $request)
     {
-        Access::only('association_staff', 'association_manager');
+        if ($request->routeIs('association.*')) {
+            Access::only('association_staff', 'association_manager');
+        }
         $data = $request->validate([
             'current_password' => 'required|current_password',
             'password' => ['bail', 'required', new AccountPassword, 'confirmed', 'different:current_password'],
@@ -169,15 +203,15 @@ class AssociationWorkspaceController extends Controller
         DB::transaction(function () use ($request, $data) {
             $user = User::lockForUpdate()->findOrFail($request->user()->id);
             Access::require(hash_equals($request->user()->password, $user->password) && $user->status === 'active',
-                'current_password', 'تغيّرت حالة الحساب. سجّل الدخول مجددًا.');
+                'current_password', __('تغيّرت حالة الحساب. سجّل الدخول مجددًا.'));
             $user->update(['password' => $data['password'], 'must_change_password' => false, 'remember_token' => null]);
             DB::table('sessions')->where('user_id', $user->id)->where('id', '!=', $request->session()->getId())->delete();
-            Access::audit('association.password_changed', 'user', $user->id);
+            Access::audit(Access::isAssociationRole(Access::role()) ? 'association.password_changed' : 'user.password_changed', 'user', $user->id);
         }, 3);
         $request->user()->refresh();
         $request->session()->regenerate(true);
 
-        return redirect()->route('association.workspace')->with('success', 'تم تحديث كلمة المرور.');
+        return redirect()->route(Access::isAssociationRole(Access::role()) ? 'association.workspace' : 'dashboard')->with('success', __('تم تحديث كلمة المرور.'));
     }
 
     private function managedAssociation(): Association

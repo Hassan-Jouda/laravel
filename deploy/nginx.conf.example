@@ -1,0 +1,42 @@
+# nginx >= 1.25.1. Place inside http after installing the certificate.
+log_format sanad '$time_iso8601 $request_method $status $request_time $body_bytes_sent $sent_http_x_request_id';
+server {
+    listen 80;
+    server_name sanad.example.org;
+    return 308 https://sanad.example.org$request_uri;
+}
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name sanad.example.org;
+    root /srv/sanad/current/public;
+    ssl_certificate /etc/nginx/tls/sanad/fullchain.pem;
+    ssl_certificate_key /etc/nginx/tls/sanad/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    access_log /var/log/nginx/sanad-access.log sanad;
+    # nginx errors may contain the original URI. Restrict this file and its retention.
+    error_log /var/log/nginx/sanad-error.log crit;
+    client_max_body_size 4m;
+    client_body_timeout 30s;
+    location / { try_files $uri /index.php?$query_string; }
+    location ~ /\.(?!well-known/) { deny all; }
+    location ^~ /storage/ { return 404; }
+    location ~* \.(?:css|js|woff2|ttf|svg|ico|json|webp|png)$ {
+        try_files $uri =404;
+        gzip on;
+        gzip_types text/css text/javascript application/javascript application/json image/svg+xml;
+        gzip_vary on;
+        expires 1d;
+        add_header X-Content-Type-Options nosniff always;
+    }
+    location = /index.php {
+        internal;
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $realpath_root/index.php;
+        fastcgi_param DOCUMENT_ROOT $realpath_root;
+        fastcgi_param HTTPS on;
+        fastcgi_read_timeout 75s;
+        fastcgi_pass unix:/run/php/sanad.sock;
+    }
+    location ~* \.php(?:/|$) { return 404; }
+}

@@ -1,0 +1,1 @@
+<button class="icon-button theme-toggle" type="button" data-theme-toggle aria-label="{{ __('الوضع الداكن') }}" title="{{ __('تبديل المظهر') }}" aria-pressed="false"><x-icon name="moon"/><x-icon name="sun"/></button>

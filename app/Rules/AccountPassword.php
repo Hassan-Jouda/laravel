@@ -10,7 +10,7 @@ class AccountPassword implements ValidationRule
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (! is_string($value) || mb_strlen($value) < 12 || strlen($value) > 72 || str_contains($value, "\0")) {
-            $fail('استخدم كلمة مرور من ١٢ حرفًا على الأقل وبحد أقصى ٧٢ بايت.');
+            $fail(__('استخدم كلمة مرور من ١٢ حرفًا على الأقل وبحد أقصى ٧٢ بايت.'));
         }
     }
 }

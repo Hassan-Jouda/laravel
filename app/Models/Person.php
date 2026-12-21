@@ -2,13 +2,22 @@
 
 namespace App\Models;
 
+use App\Support\RegistryLookup;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Person extends Model
 {
     use SoftDeletes;
-    use SoftDeletes;
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $person) {
+            if ($person->isDirty(['full_name', 'is_household_head'])) {
+                $person->name_lookup = $person->is_household_head ? RegistryLookup::name($person->full_name) : null;
+            }
+        });
+    }
 
     protected $table = 'persons';
 

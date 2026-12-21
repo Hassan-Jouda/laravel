@@ -10,7 +10,7 @@ enum LoginPortal: string
     public function roles(): array
     {
         return match ($this) {
-            self::Association => ['admin', 'registration', 'distribution', 'association_manager', 'association_staff'],
+            self::Association => ['admin', 'registration', 'distribution', 'association_manager', 'association_staff', 'support'],
             self::Representative => ['representative'],
         };
     }
@@ -18,16 +18,16 @@ enum LoginPortal: string
     public function label(): string
     {
         return match ($this) {
-            self::Association => 'موظفو الجمعية',
-            self::Representative => 'مناديب المخيمات',
+            self::Association => __('موظفو الجمعية'),
+            self::Representative => __('مناديب المخيمات'),
         };
     }
 
     public function description(): string
     {
         return match ($this) {
-            self::Association => 'لمديري الجمعيات وموظفيها وفريق إدارة النظام.',
-            self::Representative => 'لإدارة الأسر في المخيمات المكلّف بها المندوب.',
+            self::Association => __('لمديري الجمعيات وموظفيها والإدارة والدعم الفني.'),
+            self::Representative => __('لإدارة الأسر في المخيمات المكلّف بها المندوب.'),
         };
     }
 }

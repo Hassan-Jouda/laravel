@@ -11,8 +11,21 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->web(append: [\App\Http\Middleware\SecurityHeaders::class]);
+        $middleware->prepend(\App\Http\Middleware\RequestMetrics::class);
+        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+        $middleware->web(append: [\App\Http\Middleware\SetLanguage::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        $exceptions->dontFlash(['identity_number', 'lookup', 'body', 'tracking_code', 'token', 'card', 'otp', 'recovery']);
+        $exceptions->report(function (\Throwable $exception) {
+            if (app()->isProduction()) {
+                \Illuminate\Support\Facades\Log::channel('operations')->error('application_error', [
+                    'request_id'=>app()->bound('request') ? request()->attributes->get('sanad.request') : null,
+                    'type'=>$exception::class,
+                    'file'=>basename($exception->getFile()),
+                    'line'=>$exception->getLine(),
+                ]);
+                return false;
+            }
+        });
     })->create();

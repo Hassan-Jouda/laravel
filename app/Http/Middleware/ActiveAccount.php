@@ -13,7 +13,8 @@ class ActiveAccount
     {
         $user = $request->user();
         $role = Access::role();
-        if ($user->status !== 'active' || $role === null
+        $idle = (int) $request->session()->get('ui.idle', 0);
+        if (time() - (int) $request->session()->get('last_active', time()) >= min($idle ?: config('session.lifetime'), config('session.lifetime')) * 60 || $user->status !== 'active' || $role === null
             || ($user->association_id !== null && $user->association?->status !== 'approved')) {
             Auth::logout();
             $request->session()->invalidate();
@@ -22,10 +23,22 @@ class ActiveAccount
             return redirect()->route('login');
         }
 
-        if ($user->must_change_password && ! $request->routeIs('association.password*', 'logout')) {
-            return redirect()->route('association.password');
+        if ($role === 'support' && ! $request->routeIs('dashboard', 'profile', 'profile.*', 'messages', 'messages.*', 'center', 'center.*', 'security', 'security.*', 'preferences', 'preferences.*', 'logout')) {
+            abort(403);
+        }
+        if ($user->must_change_password && ! $request->routeIs('association.password*', 'profile.password*', 'logout')) {
+            return redirect()->route(Access::isAssociationRole($role) ? 'association.password' : 'profile.password');
         }
 
+        if ($role === 'association_staff') {
+            abort_if(($request->routeIs('stock*') && ! $user->stock_access) || ($request->routeIs('insights') && ! $user->insights_access), 403);
+        }
+        if (! $request->ajax() && ! $request->routeIs('messages.refresh', 'messages.unread', 'profile.avatar')) {
+            $request->session()->put('last_active', time());
+        }
+        if ($request->isMethod('GET') && ! $request->ajax() && $request->routeIs('dashboard', 'needs', 'stock', 'map', 'insights', 'messages', 'profile', 'reports', 'camps', 'urgent', 'distribution', 'center', 'security', 'association.workspace')) {
+            $request->session()->put('recent', array_slice(array_unique([$request->route()->getName(), ...$request->session()->get('recent', [])]), 0, 5));
+        }
         view()->share('role', $role);
         $response = $next($request);
         $response->headers->set('Cache-Control', 'private, no-store');

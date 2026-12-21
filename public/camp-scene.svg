@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 350" fill="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#3d998d"/><stop offset="1" stop-color="#d7e8b5"/>
+    </linearGradient>
+    <linearGradient id="canvas" x2=".3" y2="1">
+      <stop stop-color="#fff5d2"/><stop offset="1" stop-color="#e8c58b"/>
+    </linearGradient>
+    <clipPath id="arch"><path d="M26 350v-73a240 240 0 0 1 480 0v73Z"/></clipPath>
+    <g id="tent">
+      <path d="M0 89 58 0l114 9 49 78-105 12Z" fill="#dcac71"/>
+      <path d="m58 0 114 9 49 78-105 12Z" fill="url(#canvas)"/>
+      <path d="M58 0 0 89l116 10Z" fill="#fff2d5"/>
+      <path d="M58 12 35 92l48 4Z" fill="#275954"/>
+      <path d="M58 12 46 93l-11-1Z" fill="#cc9559"/>
+      <path d="m58 12 25 84-13-1Z" fill="#598078"/>
+      <path d="M97 4l55 91m-17-89 54 85" stroke="#b18150" opacity=".45" stroke-width="1.6"/>
+      <path d="M-9 92 58 0l64 101M172 9l59 80" stroke="#ffefd0" stroke-width="2"/>
+      <path d="M121 94l100-11 1 5-106 12L0 90v-5Z" fill="#b78f5b"/>
+    </g>
+    <g id="cypress">
+      <path d="M0 0q-35 120 0 114Q31 114 0 0" fill="#165b51"/>
+      <path d="M0 27v105" stroke="#0e453e" stroke-width="3"/>
+      <path d="M0 72 9 56M0 92l-9-16" stroke="#0e453e" stroke-width="2"/>
+    </g>
+  </defs>
+  <path d="M15 298v-22a251 251 0 0 1 502 0v22" stroke="#a6dec5" opacity=".35" stroke-dasharray="5 7"/>
+  <g clip-path="url(#arch)">
+    <path fill="url(#sky)" d="M0 0h560v350H0z"/>
+    <circle cx="195" cy="138" r="61" fill="#ffdb88"/>
+    <circle cx="195" cy="138" r="74" stroke="#ffecb3" opacity=".5"/>
+    <path d="M20 172h236m-79-12h60m66-43h149m-98 12h76" stroke="#fff5ce" opacity=".65" stroke-linecap="round" stroke-width="3"/>
+    <path d="M0 158q105-37 202 29 38 14 121-30 99-53 200-17v210H0Z" fill="#79aa87"/>
+    <path d="M0 206q147-71 322-4 74 31 210-32v180H0Z" fill="#408373"/>
+    <path d="M0 240q97-10 299-13 77-2 241-28v151H0Z" fill="#b5c789"/>
+    <path d="M313 247q-42 18 5 35t67 68h86q-12-41-126-70-52-14-9-33" fill="#f0d69a"/>
+    <use href="#cypress" transform="translate(405 114) scale(.88)"/>
+    <use href="#cypress" transform="translate(428 142) scale(.69)"/>
+    <use href="#tent" transform="translate(318 195) scale(.56)"/>
+    <use href="#tent" transform="translate(154 182) scale(.62)"/>
+    <path d="M0 252q134-45 314 31l-17 67H0Z" fill="#76a670"/>
+    <use href="#cypress" transform="translate(82 99) scale(1.28)"/>
+    <use href="#cypress" transform="translate(55 144) scale(.93)"/>
+    <use href="#tent" transform="translate(102 200) scale(1.12)"/>
+    <path d="M0 272q100 51 198 51t174 27H0Z" fill="#286b58"/>
+    <path d="M351 350q127-113 199-94v94" fill="#286b58"/>
+    <path d="M0 292q58-6 104 42 92-28 179 16H0Zm383 58q58-46 110-28l53-35v63" fill="#124e46"/>
+  </g>
+  <use href="#cypress" transform="translate(481 166) scale(1.19)"/>
+  <use href="#cypress" transform="translate(509 221) scale(.76)"/>
+  <path d="M0 350q44-55 103 0m350 0q44-65 95 0" fill="#124e46"/>
+  <path d="M279 88q11-2 18 7 3-9 15-11m11 19q8-3 13 4 3-7 12-9m-44 28q8-3 12 3 2-7 10-8" stroke="#18564c" stroke-linecap="round" stroke-width="3"/>
+</svg>

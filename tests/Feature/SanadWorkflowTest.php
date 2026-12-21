@@ -274,6 +274,34 @@ class SanadWorkflowTest extends TestCase
         $this->assertSame('resolved', $complaint->fresh()->status);
     }
 
+    public function test_public_services_and_tracking_code_are_available_after_submission_only(): void
+    {
+        $this->get('/')->assertOk()->assertSee(route('associations.apply'))->assertSee('أسئلة شائعة');
+        $this->get('/track')->assertOk()->assertDontSee('data-copy-tracking', false);
+        $this->withSession(['tracking' => 'REQ-EXAMPLE'])->get('/track')->assertOk()
+            ->assertSee('REQ-EXAMPLE')->assertSee('data-copy-tracking', false)->assertSee('نسخ الرمز');
+    }
+
+    public function test_dashboard_links_and_lists_follow_the_signed_in_role(): void
+    {
+        $camp = Camp::where('camp_code', 'CMP-001')->sole();
+        $pending = route('camps.show', [$camp, 'verification' => 'pending']);
+        $this->actingAs($this->account('admin'))->get('/dashboard')->assertOk()
+            ->assertSee(route('reports.outstanding'))->assertSee($pending);
+        $this->actingAs($this->account('representative'))->get('/dashboard')->assertOk()
+            ->assertSee($pending)->assertDontSee(route('reports.outstanding'))->assertDontSee('CMP-002');
+        $this->get($pending)->assertOk()->assertSee('HH-01-005')->assertDontSee('HH-01-001');
+
+        [$assigned, $other] = DistributionEvent::with('allocation')->orderBy('id')->get();
+        $other->allocation->update(['assigned_staff_id' => null]);
+        $this->actingAs($this->account('distribution'))->get('/dashboard')->assertOk()
+            ->assertSee(route('distribution.show', $assigned))->assertDontSee(route('distribution.show', $other))
+            ->assertDontSee(route('reports.outstanding'))->assertSee('استلمت 4 من 7');
+        $assigned->update(['status' => 'completed']);
+        $this->get('/dashboard')->assertOk()->assertDontSee(route('distribution.show', $assigned))
+            ->assertSee('لا توجد فعاليات جارية');
+    }
+
     public function test_account_revocation_and_pages_render(): void
     {
         $admin = $this->account('admin');

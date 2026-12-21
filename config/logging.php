@@ -51,6 +51,13 @@ return [
     */
 
     'channels' => [
+        'operations' => [
+            'driver'=>'daily',
+            'path'=>storage_path('logs/operations.log'),
+            'formatter'=>\Monolog\Formatter\JsonFormatter::class,
+            'days'=>7,
+            'permission'=>0600,
+        ],
 
         'stack' => [
             'driver' => 'stack',

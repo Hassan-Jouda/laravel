@@ -1,1 +1,1 @@
-@extends('errors.message', ['title'=>'طلبات كثيرة', 'message'=>'انتظر قليلاً قبل إعادة المحاولة.'])
+@extends('errors.message', ['title'=>__('طلبات كثيرة'), 'message'=>__('انتظر قليلاً قبل إعادة المحاولة.')])

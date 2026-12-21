@@ -19,7 +19,7 @@ class AidController extends Controller
     public function campaigns()
     {
         Access::only('admin');
-        $items = AidCampaign::with('aidType')->withCount('allocations')->latest()->paginate(15);
+        $items = AidCampaign::with('aidType')->withCount('allocations')->latest()->orderByDesc('id')->paginate(15);
         $types = AidType::orderBy('name')->pluck('name', 'id');
 
         return view('campaigns', compact('items', 'types'));
@@ -37,7 +37,7 @@ class AidController extends Controller
             Access::audit('aid_type.created', 'aid_type', $type->id);
         });
 
-        return back()->with('success', 'تم إنشاء نوع المساعدة.');
+        return back()->with('success', __('تم إنشاء نوع المساعدة.'));
     }
 
     public function createCampaign(Request $request)
@@ -55,13 +55,13 @@ class AidController extends Controller
             return $campaign;
         });
 
-        return redirect()->route('campaigns.show', $campaign)->with('success', 'تم إنشاء الحملة.');
+        return redirect()->route('campaigns.show', $campaign)->with('success', __('تم إنشاء الحملة.'));
     }
 
     public function campaign(AidCampaign $campaign)
     {
         Access::only('admin');
-        $items = $campaign->allocations()->with(['camp', 'staff'])->withCount('events')->paginate(15);
+        $items = $campaign->allocations()->with(['camp', 'staff'])->withCount('events')->orderBy('id')->paginate(15);
         $camps = Camp::where('status', 'active')->orderBy('name')->pluck('name', 'id');
         $staff = $this->distributors()->orderBy('full_name')->pluck('full_name', 'id');
         $allocated = $campaign->allocations()->sum('planned_units');
@@ -76,20 +76,20 @@ class AidController extends Controller
         DB::transaction(function () use ($campaign, $data) {
             $campaign = AidCampaign::lockForUpdate()->findOrFail($campaign->id);
             $next = ['draft' => 'planned', 'planned' => 'active', 'active' => 'closed'];
-            Access::require(($next[$campaign->status] ?? null) === $data['status'], 'status', 'انتقال حالة الحملة غير متاح.');
+            Access::require(($next[$campaign->status] ?? null) === $data['status'], 'status', __('انتقال حالة الحملة غير متاح.'));
             if ($data['status'] === 'active') {
-                Access::require($campaign->allocations()->exists(), 'status', 'أضف تخصيصًا قبل تفعيل الحملة.');
+                Access::require($campaign->allocations()->exists(), 'status', __('أضف تخصيصًا قبل تفعيل الحملة.'));
             }
             if ($data['status'] === 'closed') {
                 Access::require(! DistributionEvent::whereIn('allocation_id', $campaign->allocations()->select('id'))
-                    ->whereIn('status', ['scheduled', 'ongoing'])->exists(), 'status', 'أغلق فعاليات الحملة أو ألغها أولًا.');
+                    ->whereIn('status', ['scheduled', 'ongoing'])->exists(), 'status', __('أغلق فعاليات الحملة أو ألغها أولًا.'));
                 $campaign->allocations()->update(['status' => 'completed']);
             }
             $campaign->update($data);
             Access::audit('campaign.'.$data['status'], 'campaign', $campaign->id);
         }, 3);
 
-        return back()->with('success', 'تم تحديث حالة الحملة.');
+        return back()->with('success', __('تم تحديث حالة الحملة.'));
     }
 
     private function distributors()
@@ -101,7 +101,7 @@ class AidController extends Controller
     {
         Access::only('admin');
         $data = $request->validate([
-            'camp_id' => ['required', Rule::exists('camps', 'id')->where('status', 'active')->whereNull('deleted_at')],
+            'camp_id' => ['required', 'integer', Rule::exists('camps', 'id')->where('status', 'active')->whereNull('deleted_at')],
             'assigned_staff_id' => 'required|integer|exists:users,id',
             'planned_households' => 'required|integer|min:1|max:1000000',
             'planned_units' => 'required|integer|min:1|max:100000000',
@@ -109,18 +109,18 @@ class AidController extends Controller
         ]);
         DB::transaction(function () use ($campaign, $data) {
             $campaign = AidCampaign::lockForUpdate()->findOrFail($campaign->id);
-            Access::require($campaign->status !== 'closed', 'camp_id', 'الحملة مغلقة.');
-            Access::require($this->distributors()->whereKey($data['assigned_staff_id'])->exists(), 'assigned_staff_id', 'اختر موظف توزيع نشطًا.');
-            Access::require(! $campaign->allocations()->where('camp_id', $data['camp_id'])->exists(), 'camp_id', 'للمخيم تخصيص في هذه الحملة.');
+            Access::require($campaign->status !== 'closed', 'camp_id', __('الحملة مغلقة.'));
+            Access::require($this->distributors()->whereKey($data['assigned_staff_id'])->exists(), 'assigned_staff_id', __('اختر موظف توزيع نشطًا.'));
+            Access::require(! $campaign->allocations()->where('camp_id', $data['camp_id'])->exists(), 'camp_id', __('للمخيم تخصيص في هذه الحملة.'));
             Access::require($data['planned_units'] >= $data['planned_households'] * $data['units_per_household'],
-                'planned_units', 'الوحدات لا تكفي للأسر المخططة.');
+                'planned_units', __('الوحدات لا تكفي للأسر المخططة.'));
             Access::require($campaign->allocations()->sum('planned_units') + $data['planned_units'] <= $campaign->unit_budget,
-                'planned_units', 'يتجاوز التخصيص رصيد الحملة.');
+                'planned_units', __('يتجاوز التخصيص رصيد الحملة.'));
             $allocation = $campaign->allocations()->create($data + ['status' => 'approved']);
             Access::audit('allocation.created', 'allocation', $allocation->id);
         }, 3);
 
-        return back()->with('success', 'تم حفظ تخصيص المخيم وتكليف الموظف.');
+        return back()->with('success', __('تم حفظ تخصيص المخيم وتكليف الموظف.'));
     }
 
     public function staff(Request $request, CampAllocation $allocation)
@@ -130,12 +130,12 @@ class AidController extends Controller
         DB::transaction(function () use ($allocation, $data) {
             $allocation = CampAllocation::lockForUpdate()->findOrFail($allocation->id);
             $staff = $data['assigned_staff_id'] ?? null;
-            Access::require(! $staff || $this->distributors()->whereKey($staff)->exists(), 'assigned_staff_id', 'اختر موظف توزيع نشطًا.');
+            Access::require(! $staff || $this->distributors()->whereKey($staff)->exists(), 'assigned_staff_id', __('اختر موظف توزيع نشطًا.'));
             $allocation->update(['assigned_staff_id' => $staff]);
             Access::audit('allocation.staff_changed', 'allocation', $allocation->id);
         }, 3);
 
-        return back()->with('success', 'تم تحديث التكليف.');
+        return back()->with('success', __('تم تحديث التكليف.'));
     }
 
     public function createEvent(Request $request, CampAllocation $allocation)
@@ -145,16 +145,16 @@ class AidController extends Controller
         $event = DB::transaction(function () use ($allocation, $data) {
             $campaign = AidCampaign::lockForUpdate()->findOrFail($allocation->campaign_id);
             $allocation = CampAllocation::lockForUpdate()->findOrFail($allocation->id);
-            Access::require(in_array($campaign->status, ['planned', 'active'], true), 'event_date', 'خطّط الحملة قبل إنشاء فعالية.');
-            Access::require($data['event_date'] >= $campaign->planned_start && $data['event_date'] <= $campaign->planned_end, 'event_date', 'اختر تاريخًا ضمن فترة الحملة.');
-            Access::require(! $allocation->events()->where('event_date', $data['event_date'])->exists(), 'event_date', 'توجد فعالية لهذا اليوم.');
+            Access::require(in_array($campaign->status, ['planned', 'active'], true), 'event_date', __('خطّط الحملة قبل إنشاء فعالية.'));
+            Access::require($data['event_date'] >= $campaign->planned_start && $data['event_date'] <= $campaign->planned_end, 'event_date', __('اختر تاريخًا ضمن فترة الحملة.'));
+            Access::require(! $allocation->events()->where('event_date', $data['event_date'])->exists(), 'event_date', __('توجد فعالية لهذا اليوم.'));
             $event = $allocation->events()->create($data + ['status' => 'scheduled', 'created_by_user_id' => auth()->id()]);
             Access::audit('event.created', 'event', $event->id);
 
             return $event;
         }, 3);
 
-        return redirect()->route('distribution.show', $event)->with('success', 'تم جدولة الفعالية.');
+        return redirect()->route('distribution.show', $event)->with('success', __('تم جدولة الفعالية.'));
     }
 
     public function events(Request $request)
@@ -170,7 +170,7 @@ class AidController extends Controller
                     ->when(Access::role() === 'distribution', fn ($q) => $q->where('assigned_staff_id', auth()->id()))
                     ->when($request->filled('camp_id'), fn ($q) => $q->where('camp_id', $request->integer('camp_id')))
                     ->when($request->filled('campaign_id'), fn ($q) => $q->where('campaign_id', $request->integer('campaign_id')));
-            })->orderByDesc('event_date')->paginate(15)->withQueryString();
+            })->orderByDesc('event_date')->orderByDesc('id')->paginate(15)->withQueryString();
 
         return view('events', compact('items', 'camps', 'campaigns'));
     }
@@ -193,12 +193,13 @@ class AidController extends Controller
         $delivered = $counts->get('delivered', 0);
         $progress = $total ? round(100 * $delivered / $total, 1) : 0;
         $items = $event->records()->with('household:id,household_code,reference_name')
+            ->when($request->integer('record'),fn($q,$id)=>$q->whereKey($id))
             ->when($request->filled('code'), fn ($q) => $q->whereHas('household',
                 fn ($household) => $household->matchingCode($request->string('code')->toString())))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()))
             ->orderBy('id')->paginate(15)->withQueryString();
         $used = DistributionRecord::whereIn('event_id', $allocation->events()->select('id'))
-            ->where('status', 'delivered')->sum('units_received');
+            ->where('status','!=','cancelled')->sum('units_received');
 
         return view('event', compact('event', 'allocation', 'items', 'used', 'counts', 'total', 'delivered', 'progress'));
     }
@@ -223,20 +224,21 @@ class AidController extends Controller
             $camp = Camp::lockForUpdate()->findOrFail($allocation->camp_id);
             $event = DistributionEvent::lockForUpdate()->findOrFail($event->id);
             $next = ['scheduled' => ['ongoing', 'cancelled'], 'ongoing' => ['completed']];
-            Access::require(in_array($data['status'], $next[$event->status] ?? [], true), 'status', 'انتقال حالة الفعالية غير متاح.');
+            Access::require(in_array($data['status'], $next[$event->status] ?? [], true), 'status', __('انتقال حالة الفعالية غير متاح.'));
+            if ($data['status']==='completed') Access::require(!$event->records()->whereStatus('not_received')->where('units_received','>',0)->exists(),'status',__('أكمل التسليمات الجزئية أولًا.'));
             if ($data['status'] === 'ongoing') {
                 Access::require($campaign->status === 'active' && $camp->status === 'active',
-                    'status', 'يجب أن تكون الحملة والمخيم نشطين.');
+                    'status', __('يجب أن تكون الحملة والمخيم نشطين.'));
                 Access::require($this->distributors()->whereKey($allocation->assigned_staff_id)->exists(),
-                    'status', 'عيّن موظف توزيع نشطًا قبل فتح الفعالية.');
+                    'status', __('عيّن موظف توزيع نشطًا قبل فتح الفعالية.'));
                 $eligible = $camp->households()->where('verification_status', 'verified');
                 if (! empty($data['eligible_codes'])) {
                     $codes = array_values(array_unique(preg_split('/[\s,،]+/u', strtoupper($data['eligible_codes']), -1, PREG_SPLIT_NO_EMPTY)));
-                    Access::require(count($codes) <= 300, 'eligible_codes', 'أدخل ٣٠٠ رمز على الأكثر عند اختيار الأسر يدويًا.');
+                    Access::require(count($codes) <= 300, 'eligible_codes', __('أدخل ٣٠٠ رمز على الأكثر عند اختيار الأسر يدويًا.'));
                     $eligible->whereIn('household_code', $codes);
-                    Access::require($eligible->count() === count($codes), 'eligible_codes', 'تأكد من أن كل الرموز تعود لأسر متحقق منها داخل المخيم.');
+                    Access::require($eligible->count() === count($codes), 'eligible_codes', __('تأكد من أن كل الرموز تعود لأسر متحقق منها داخل المخيم.'));
                 }
-                Access::require($eligible->exists(), 'eligible_codes', 'لا توجد أسر متحقق منها لفتح الفعالية.');
+                Access::require($eligible->exists(), 'eligible_codes', __('لا توجد أسر متحقق منها لفتح الفعالية.'));
                 $eligible->select('id')->chunkById(250,
                     function ($households) use ($event) {
                         $rows = $households->map(fn ($household) => [
@@ -251,7 +253,7 @@ class AidController extends Controller
             Access::audit('event.'.$data['status'], 'event', $event->id);
         }, 3);
 
-        return back()->with('success', 'تم تحديث الفعالية.');
+        return back()->with('success', __('تم تحديث الفعالية.'));
     }
 
     public function deliver(DistributionEvent $event, DistributionRecord $record)
@@ -263,28 +265,50 @@ class AidController extends Controller
             $allocation = CampAllocation::lockForUpdate()->findOrFail($event->allocation_id);
             $camp = Camp::lockForUpdate()->findOrFail($allocation->camp_id);
             $event = DistributionEvent::lockForUpdate()->findOrFail($event->id);
-            $this->eventScope($allocation);
+            $this->eventScope($allocation->setRelation('camp', $camp));
             $record = $event->records()->lockForUpdate()->findOrFail($record->id);
             if ($record->status === 'delivered') {
                 return;
             }
             Access::require($record->status === 'not_received' && $event->status === 'ongoing'
                 && $campaign->status === 'active' && $allocation->status === 'approved' && $camp->status === 'active',
-                'delivery', 'التسليم غير متاح لهذه الفعالية.');
+                'delivery', __('التسليم غير متاح لهذه الفعالية.'));
             $household = $camp->households()->lockForUpdate()->find($record->household_id);
-            Access::require($household && $household->verification_status === 'verified', 'delivery', 'تحقق من أهلية الأسرة أو المخيم.');
-            $delivered = DistributionRecord::whereIn('event_id', $allocation->events()->select('id'))->where('status', 'delivered');
-            Access::require(! (clone $delivered)->where('household_id', $household->id)->exists(),
-                'delivery', 'استلمت الأسرة في هذه الحملة مسبقًا.');
-            Access::require((clone $delivered)->count() < $allocation->planned_households
-                && $delivered->sum('units_received') + $allocation->units_per_household <= $allocation->planned_units,
-                'delivery', 'بلغ المخيم حد التخصيص المخطط.');
-            $record->update(['status' => 'delivered', 'units_received' => $allocation->units_per_household,
+            Access::require($household && $household->verification_status === 'verified', 'delivery', __('تحقق من أهلية الأسرة أو المخيم.'));
+            $d=request()->validate(['units'=>'sometimes|required|integer|min:1','expected'=>'required_with:units|integer|min:0']);
+            $prior=(int)$record->units_received;
+            $amount=(int)($d['units']??($allocation->units_per_household-$prior));
+            Access::require((!isset($d['units']) || (int)$d['expected']===$prior) && $amount>0 && $prior+$amount<=$allocation->units_per_household,'units',__('راجع الكمية وسجل الاستلام قبل المتابعة.'));
+            $delivered = DistributionRecord::whereIn('event_id', $allocation->events()->select('id'))->where('status','!=','cancelled')->where('units_received','>',0)->whereKeyNot($record->id);
+            // A household can move to another camp during the same campaign.
+            $alreadyReceived = DistributionRecord::where('household_id', $household->id)
+                ->whereKeyNot($record->id)->where('status', '!=', 'cancelled')
+                ->where('units_received', '>', 0)
+                ->whereHas('event.allocation', fn ($q) => $q->where('campaign_id', $campaign->id))
+                ->exists();
+            Access::require(! $alreadyReceived,
+                'delivery', __('استلمت الأسرة في هذه الحملة مسبقًا.'));
+            $used = $delivered->toBase()->selectRaw('COUNT(*) AS families, COALESCE(SUM(units_received), 0) AS units')->first();
+            Access::require($used->families < $allocation->planned_households
+                && $used->units + $allocation->units_per_household <= $allocation->planned_units,
+                'delivery', __('بلغ المخيم حد التخصيص المخطط.'));
+            if($prior+$amount<$allocation->units_per_household){
+                $record->update(['units_received'=>$prior+$amount,'recorded_by_user_id'=>auth()->id(),'absence'=>null]);
+                Access::audit('distribution.partial','distribution_record',$record->id,['units'=>$amount]);
+                return;
+            }
+            $record->update(['status' => 'delivered','absence'=>null, 'units_received' => $allocation->units_per_household,
                 'received_at' => now(), 'recorded_by_user_id' => auth()->id()]);
             Access::audit('distribution.delivered', 'distribution_record', $record->id);
         }, 3);
 
-        return back()->with('success', 'تم تأكيد الاستلام وحفظ الإيصال.');
+        if(request()->has('units') && $record->fresh()->status!=='delivered') return back()->with('success',__('حُفظ التسليم الجزئي.'));
+        if (request()->header('X-Sanad-Form') === 'confirm') {
+            session()->flash('success', __('تم تأكيد الاستلام وحفظ الإيصال.'));
+            return response()->json(['confirmed' => true]);
+        }
+
+        return back()->with('success', __('تم تأكيد الاستلام وحفظ الإيصال.'));
     }
 
     public function cancelReceipt(Request $request, DistributionEvent $event, DistributionRecord $record)
@@ -295,11 +319,11 @@ class AidController extends Controller
         DB::transaction(function () use ($event, $record, $data) {
             CampAllocation::lockForUpdate()->findOrFail($event->allocation_id);
             $record = $event->records()->lockForUpdate()->findOrFail($record->id);
-            Access::require($record->status === 'delivered', 'reason', 'التسوية متاحة لإيصال تم تسليمه.');
+            Access::require($record->status === 'delivered', 'reason', __('التسوية متاحة لإيصال تم تسليمه.'));
             $record->update(['status' => 'cancelled']);
             Access::audit('distribution.cancelled', 'distribution_record', $record->id, ['reason_encrypted' => encrypt($data['reason'])]);
         }, 3);
 
-        return back()->with('success', 'تم إلغاء الإيصال مع حفظ التاريخ.');
+        return back()->with('success', __('تم إلغاء الإيصال مع حفظ التاريخ.'));
     }
 }

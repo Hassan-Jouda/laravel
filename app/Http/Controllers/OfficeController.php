@@ -13,6 +13,7 @@ use App\Models\Household;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\Access;
+use App\Support\CoverageReport;
 use App\Support\LoginPortal;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,38 +24,74 @@ class OfficeController extends Controller
     public function dashboard()
     {
         $role = Access::role();
+        if ($role === 'support') {
+            return redirect()->route('messages');
+        }
         if (Access::isAssociationRole($role)) {
             return redirect()->route('association.workspace');
         }
         $camps = Access::camps();
-        $items = (clone $camps)->with('area')->withCount('households')->latest('id')->limit(5)->get();
+        $items = $role === 'distribution' ? collect() : (clone $camps)->select('id','name','camp_code','area_id','status')->with('area:id,name')
+            ->withCount(['households', 'households as pending_count' => fn ($q) => $q->where('verification_status', '!=', 'verified')])
+            ->when($role === 'representative', fn ($q) => $q->orderByDesc('pending_count'))
+            ->latest('id')->limit(5)->get();
         $households = Household::whereIn('camp_id', (clone $camps)->select('id'));
         $events = DistributionEvent::whereHas('allocation', fn ($q) => $q->where('assigned_staff_id', auth()->id())
             ->whereIn('camp_id', (clone $camps)->select('id')));
+        $reviewer = in_array($role, ['admin', 'registration'], true);
+        $totals = $role === 'distribution' ? null : $households
+            ->when($reviewer, fn ($q) => $q->leftJoinSub(CoverageReport::deliveredFamilies(), 'receipts', 'receipts.household_id', '=', 'households.id')
+                ->selectRaw("COUNT(CASE WHEN verification_status = 'verified' THEN 1 END) AS eligible,
+                    COUNT(CASE WHEN verification_status = 'verified' THEN receipts.received END) AS received"))
+            ->toBase()
+            ->selectRaw("COUNT(*) AS families, COUNT(shelter_code) AS shelters, COUNT(urgent_need) AS urgent,
+                COUNT(CASE WHEN verification_status <> 'verified' THEN 1 END) AS pending")->first();
         $pending = fn () => CampRegistrationRequest::whereIn('status', ['pending', 'under_review', 'needs_info'])->count();
-        $stats = match ($role) {
+        $context = match ($role) {
             'admin', 'registration' => [
-                ['المخيمات المعتمدة', (clone $camps)->count(), 'camp', 'teal'],
-                ['الأسر المسجلة', (clone $households)->count(), 'family', 'blue'],
-                ['طلبات قيد المراجعة', $pending(), 'file', 'amber'],
-                ['الأسر التي استلمت', DistributionRecord::where('status', 'delivered')->distinct()->count('household_id'), 'box', 'purple'],
+                [__('المخيمات المعتمدة'), (clone $camps)->count(), route('camps')],
+                [__('طلبات قيد المراجعة'), $pending(), route('applications')],
+                [__('الأسر التي استلمت'), DistributionRecord::where('status', 'delivered')->distinct()->count('household_id'), route('reports')],
             ],
             'representative' => [
-                ['المخيمات المكلّف بها', (clone $camps)->count(), 'camp', 'teal'],
-                ['الأسر المسجلة', (clone $households)->count(), 'family', 'blue'],
-                ['أسر بحاجة للتحقق', (clone $households)->where('verification_status', '!=', 'verified')->count(), 'file', 'amber'],
+                [__('المخيمات المكلّف بها'), (clone $camps)->count(), route('camps')],
+                [__('أسر بحاجة للتحقق'), $totals->pending, route('camps')],
             ],
-            'distribution' => [
-                ['المخيمات المكلّف بها', (clone $camps)->count(), 'camp', 'teal'],
-                ['فعاليات التوزيع', (clone $events)->count(), 'box', 'blue'],
-                ['تسليمات مؤكدة', DistributionRecord::whereIn('event_id', $events->select('id'))->where('status', 'delivered')->count(), 'check', 'purple'],
-            ],
+            'distribution' => [],
         };
-        $applications = in_array($role, ['admin', 'registration'], true)
-            ? CampRegistrationRequest::latest('id')->limit(4)->get()
+        $parcels = DistributionRecord::where('distribution_records.status', 'delivered')
+            ->join('distribution_events as e', 'e.id', '=', 'distribution_records.event_id')
+            ->join('camp_allocations as a', 'a.id', '=', 'e.allocation_id')
+            ->join('aid_campaigns as c', 'c.id', '=', 'a.campaign_id')
+            ->join('aid_types as t', 't.id', '=', 'c.aid_type_id')
+            ->whereIn('a.camp_id', (clone $camps)->select('id'))
+            ->when($role === 'distribution', fn ($q) => $q->where('a.assigned_staff_id', auth()->id()))
+            ->whereIn('t.unit', ['طرد', 'طرود'])->sum('units_received');
+        $stats = $role === 'distribution' ? [
+            [__('المخيمات المكلّف بها'), (clone $camps)->count(), 'camp', 'teal', route('distribution')],
+            [__('فعاليات التوزيع'), (clone $events)->count(), 'truck', 'blue', route('distribution')],
+            [__('تسليمات مؤكدة'), DistributionRecord::whereIn('event_id', (clone $events)->select('id'))->where('status', 'delivered')->count(), 'check', 'purple'],
+            [__('الطرود الموزعة'), $parcels, 'box', 'amber'],
+        ] : [
+            [__('إجمالي الأسر'), $totals->families, 'family', 'blue', route('camps')],
+            [__('وحدات الإيواء المسجلة'), $totals->shelters, 'camp', 'teal', route('camps')],
+            [__('الطرود الموزعة'), $parcels, 'box', 'amber'],
+            [__('الحالات العاجلة'), $totals->urgent, 'alert', 'rose', route('urgent')],
+        ];
+        $summary = $reviewer ? CoverageReport::totals($totals->eligible, $totals->received) : null;
+        $applications = $reviewer
+            ? CampRegistrationRequest::select('id','camp_name','created_at','status')->latest('id')->limit(4)->get()
             : collect();
 
-        return view('dashboard', compact('role', 'stats', 'items', 'applications'));
+        $activeEvents = $role === 'distribution'
+            ? $events->whereIn('status', ['ongoing', 'scheduled'])
+                ->with(['allocation.camp', 'allocation.campaign'])
+                ->withCount(['records', 'records as delivered_count' => fn ($q) => $q->where('status', 'delivered')])
+                ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', ['ongoing'])
+                ->orderBy('event_date')->orderBy('id')->limit(5)->get()
+            : collect();
+
+        return view('dashboard', compact('role', 'stats', 'items', 'applications', 'summary', 'activeEvents', 'context'));
     }
 
     public function users(Request $request)
@@ -84,7 +121,7 @@ class OfficeController extends Controller
             Access::audit('user.created', 'user', $user->id);
         });
 
-        return back()->with('success', 'تم إنشاء الحساب.');
+        return back()->with('success', __('تم إنشاء الحساب.'));
     }
 
     public function userState(Request $request, User $user)
@@ -101,7 +138,7 @@ class OfficeController extends Controller
             Access::audit('user.'.$data['status'], 'user', $user->id);
         }, 3);
 
-        return back()->with('success', 'تم تحديث حالة الحساب.');
+        return back()->with('success', __('تم تحديث حالة الحساب.'));
     }
 
     public function renameUser(Request $request, User $user)
@@ -113,7 +150,7 @@ class OfficeController extends Controller
             Access::audit('user.renamed', 'user', $user->id);
         });
 
-        return back()->with('success', 'تم تحديث اسم الحساب.');
+        return back()->with('success', __('تم تحديث اسم الحساب.'));
     }
 
     public function updateAdminAccount(Request $request)
@@ -125,7 +162,7 @@ class OfficeController extends Controller
             'current_password' => ['required', 'current_password'],
             'password' => ['required', 'string', 'min:12', 'max:72', 'confirmed'],
         ]);
-        Access::require(strlen($data['password']) <= 72, 'password', 'كلمة المرور تتجاوز الحد المسموح بالبايت.');
+        Access::require(strlen($data['password']) <= 72, 'password', __('كلمة المرور تتجاوز الحد المسموح بالبايت.'));
 
         DB::transaction(function () use ($user, $data, $request) {
             $user->update(['email' => $data['admin_email'], 'password' => $data['password'], 'remember_token' => null]);
@@ -134,7 +171,7 @@ class OfficeController extends Controller
         });
         $request->session()->regenerate(true);
 
-        return back()->with('success', 'تم تحديث بريد المدير وكلمة مروره.');
+        return back()->with('success', __('تم تحديث بريد المدير وكلمة مروره.'));
     }
 
     public function assignmentPage(Camp $camp)
@@ -142,7 +179,7 @@ class OfficeController extends Controller
         Access::only('admin');
         $users = User::whereHas('role', fn ($q) => $q->where('code', 'representative'))->where('status', 'active')
             ->orderBy('full_name')->pluck('full_name', 'id');
-        $items = $camp->assignments()->with('user')->orderByDesc('assigned_at')->paginate(15);
+        $items = $camp->assignments()->with('user')->orderByDesc('assigned_at')->orderByDesc('id')->paginate(15);
         $camp->load(['sourceRequest', 'representativeInvitation']);
 
         return view('assignments', compact('camp', 'users', 'items'));
@@ -152,17 +189,17 @@ class OfficeController extends Controller
     {
         Access::only('admin');
         $data = $request->validate([
-            'user_id' => 'required|exists:users,id',
+            'user_id' => 'required|integer|exists:users,id',
             'assignment_type' => 'required|in:primary,assistant', 'confirmed' => 'accepted',
         ]);
         DB::transaction(function () use ($camp, $data) {
             $camp = Camp::lockForUpdate()->findOrFail($camp->id);
             $user = User::with('role')->findOrFail($data['user_id']);
             Access::require($camp->status === 'active' && $user->role->code === 'representative' && $user->status === 'active',
-                'user_id', 'اختر مندوبًا نشطًا لمخيم نشط.');
+                'user_id', __('اختر مندوبًا نشطًا لمخيم نشط.'));
             Access::require($data['assignment_type'] !== 'primary' || ! $camp->assignments()
                 ->where('status', 'active')->where('assignment_type', 'primary')->where('user_id', '!=', $user->id)->exists(),
-                'assignment_type', 'يوجد مندوب رئيسي نشط لهذا المخيم.');
+                'assignment_type', __('يوجد مندوب رئيسي نشط لهذا المخيم.'));
             $row = $camp->assignments()->updateOrCreate(['user_id' => $user->id], [
                 'assignment_type' => $data['assignment_type'], 'status' => 'active',
                 'assigned_at' => today(), 'ended_at' => null,
@@ -170,7 +207,7 @@ class OfficeController extends Controller
             Access::audit('assignment.active', 'assignment', $row->id);
         }, 3);
 
-        return back()->with('success', 'تم اعتماد تكليف المندوب.');
+        return back()->with('success', __('تم اعتماد تكليف المندوب.'));
     }
 
     public function endAssignment(Camp $camp, CampAssignment $assignment)
@@ -183,7 +220,7 @@ class OfficeController extends Controller
             Access::audit('assignment.ended', 'assignment', $assignment->id);
         }, 3);
 
-        return back()->with('success', 'تم إنهاء التكليف.');
+        return back()->with('success', __('تم إنهاء التكليف.'));
     }
 
     public function complaints(Request $request)
@@ -193,7 +230,7 @@ class OfficeController extends Controller
         $items = Complaint::with('camp')->whereIn('camp_id', $camps->keys())
             ->when(in_array($role, ['representative', 'distribution'], true), fn ($q) => $q->where('created_by_user_id', auth()->id()))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()))
-            ->latest()->paginate(15)->withQueryString();
+            ->latest()->orderByDesc('id')->paginate(15)->withQueryString();
 
         return view('complaints', compact('camps', 'items'));
     }
@@ -207,7 +244,7 @@ class OfficeController extends Controller
         $camp = Camp::findOrFail($data['camp_id']);
         Access::camp($camp);
         $household = isset($data['household_code']) ? $camp->households()->where('household_code', strtoupper($data['household_code']))->first() : null;
-        Access::require(! isset($data['household_code']) || $household !== null, 'household_code', 'رمز الأسرة غير مسجل في هذا المخيم.');
+        Access::require(! isset($data['household_code']) || $household !== null, 'household_code', __('رمز الأسرة غير مسجل في هذا المخيم.'));
         unset($data['household_code']);
         $complaint = DB::transaction(function () use ($data, $household) {
             $complaint = Complaint::create($data + ['household_id' => $household?->id, 'status' => 'open', 'created_by_user_id' => auth()->id()]);
@@ -216,7 +253,7 @@ class OfficeController extends Controller
             return $complaint;
         });
 
-        return redirect()->route('complaints.show', $complaint)->with('success', 'تم تسجيل الشكوى.');
+        return redirect()->route('complaints.show', $complaint)->with('success', __('تم تسجيل الشكوى.'));
     }
 
     private function complaintScope(Complaint $complaint): void
@@ -239,19 +276,19 @@ class OfficeController extends Controller
         Access::only('admin', 'registration');
         $data = $request->validate([
             'status' => 'required|in:investigating,resolved,closed',
-            'assigned_to_user_id' => 'required|exists:users,id',
+            'assigned_to_user_id' => 'required|integer|exists:users,id',
             'resolution' => 'required_if:status,resolved|nullable|string|max:1500',
         ]);
         DB::transaction(function () use ($complaint, $data) {
             $complaint = Complaint::lockForUpdate()->findOrFail($complaint->id);
             $reviewer = User::with('role')->findOrFail($data['assigned_to_user_id']);
             Access::require($reviewer->status === 'active' && in_array($reviewer->role->code, ['admin', 'registration'], true),
-                'assigned_to_user_id', 'اختر مراجعًا مخولًا.');
+                'assigned_to_user_id', __('اختر مراجعًا مخولًا.'));
             $next = ['open' => ['investigating'], 'investigating' => ['investigating', 'resolved'], 'resolved' => ['closed']];
-            Access::require(in_array($data['status'], $next[$complaint->status] ?? [], true), 'status', 'انتقال حالة الشكوى غير متاح.');
+            Access::require(in_array($data['status'], $next[$complaint->status] ?? [], true), 'status', __('انتقال حالة الشكوى غير متاح.'));
             Access::require(Access::role() === 'admin' || $data['status'] === 'investigating' ||
                 ($complaint->assigned_to_user_id === auth()->id() && $reviewer->id === auth()->id()),
-                'status', 'يتخذ المراجع المكلّف قرار المعالجة.');
+                'status', __('يتخذ المراجع المكلّف قرار المعالجة.'));
             if ($data['status'] === 'resolved') {
                 $data['resolved_at'] = now();
             } else {
@@ -261,7 +298,7 @@ class OfficeController extends Controller
             Access::audit('complaint.'.$complaint->status, 'complaint', $complaint->id);
         }, 3);
 
-        return back()->with('success', 'تم تحديث الشكوى.');
+        return back()->with('success', __('تم تحديث الشكوى.'));
     }
 
     public function audit(Request $request)

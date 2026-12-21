@@ -14,6 +14,35 @@ use Illuminate\Validation\Rule;
 
 class PortalController extends Controller
 {
+    public function language(Request $request, string $language)
+    {
+        $previous = $request->session()->get('sanad.language_page');
+        $target = route('home');
+        if ($previous && str_starts_with($previous, $request->getSchemeAndHttpHost().'/')) {
+            $target = $previous;
+        }
+
+        return redirect()->to($target, 303)->withCookie(cookie(
+            'sanad_language', $language, 60 * 24 * 365, '/', null, $request->isSecure(), true, false, 'lax'
+        ));
+    }
+
+    public function faq()
+    {
+        $categories = [
+            __('التسجيل والحسابات'), __('الأسر والمساعدات'), __('الخصوصية والدعم'),
+            app()->isLocale('ar') ? 'خطوات عملية' : 'Step-by-step guides',
+        ];
+        $sections = [];
+        $topics = json_decode(file_get_contents(public_path('sanad-guide.json')), true, 512, JSON_THROW_ON_ERROR);
+        foreach ($topics as $topic) {
+            [$question, $answer] = $topic[app()->getLocale()];
+            $sections[$categories[$topic['section']]][$question] = $answer;
+        }
+
+        return view('faq', compact('sections'));
+    }
+
     public function apply()
     {
         return view('public', ['mode' => 'apply', 'addressOptions' => Area::gazaAddressOptions()]);
@@ -79,16 +108,21 @@ class PortalController extends Controller
             ->orWhereHas('association', fn (Builder $association) => $association->where('status', 'approved')));
 
         $localAccount = str_ends_with(strtolower($data['email']), '@sanad.test');
-        if (($localAccount && ! app()->environment('local', 'testing')) || ! Auth::attempt($credentials)) {
+        if (($localAccount && ! app()->environment('local', 'testing')) || ! Auth::attemptWhen($credentials,fn($user)=>SecurityController::second($user,$request))) {
             Access::audit('login.failed', 'user', null);
 
             return redirect()->route('login.portal', $portal->value)
-                ->withErrors(['email' => 'تعذّر تسجيل الدخول. تأكد من بيانات الحساب وبوابة الدخول المختارة.'])
+                ->withErrors(['email' => __('تعذّر تسجيل الدخول. تأكد من بيانات الحساب وبوابة الدخول المختارة.')])
                 ->withInput($request->only('email'));
         }
 
         $request->session()->regenerate();
         Access::audit('login.succeeded', 'user', auth()->id());
+        SecurityController::login($request);
+        if($request->session()->pull('recovered')){
+            $request->session()->put('recovery_authorized',auth()->id());
+            return redirect()->route('security');
+        }
 
         return redirect()->route(Access::isAssociationRole(Access::role()) ? 'association.workspace' : 'dashboard');
     }

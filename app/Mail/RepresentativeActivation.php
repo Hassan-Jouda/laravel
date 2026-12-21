@@ -12,7 +12,7 @@ class RepresentativeActivation extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'تفعيل حساب مندوب المخيم | سند المخيمات');
+        return new Envelope(subject: __('تفعيل حساب مندوب المخيم | سند المخيمات'));
     }
 
     public function content(): Content

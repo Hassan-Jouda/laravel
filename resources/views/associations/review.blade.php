@@ -1,10 +1,10 @@
 @extends('layout')
 @section('office','1')
-@section('title','إدارة الجمعيات')
+@section('title',__('إدارة الجمعيات'))
 @section('content')
-<div class="heading"><div><h1>إدارة الجمعيات</h1><p>راجع التسجيل الرسمي وتفويض مدير الحساب قبل الاعتماد.</p></div></div>
+<div class="heading"><div><h1>{{ __('إدارة الجمعيات') }}</h1><p>{{ __('راجع التسجيل الرسمي وتفويض مدير الحساب قبل الاعتماد.') }}</p></div></div>
 <section class="panel"><div class="table-wrap"><table>
-    <thead><tr><th>الجمعية</th><th>مدير الحساب والتواصل</th><th>الحالة</th><th>الإجراء</th></tr></thead>
+    <thead><tr><th>{{ __('الجمعية') }}</th><th>{{ __('مدير الحساب والتواصل') }}</th><th>{{ __('الحالة') }}</th><th>{{ __('الإجراء') }}</th></tr></thead>
     <tbody>
     @forelse($items as $association)
         <tr>
@@ -14,22 +14,22 @@
             <td>
                 <form method="post" action="{{ route('admin.associations.review', $association) }}" class="form-grid">
                     @csrf @method('PATCH')
-                    <label class="check span-all"><input type="checkbox" name="confirmed" value="1" required> راجعت بيانات الجمعية والتفويض.</label>
+                    <label class="check span-all"><input type="checkbox" name="confirmed" value="1" required> {{ __('راجعت بيانات الجمعية والتفويض.') }}</label>
                     <div class="actions span-all">
                         @if($association->status !== 'approved')
-                            <button class="button small" name="status" value="approved">اعتماد</button>
+                            <button class="button small" name="status" value="approved">{{ __('اعتماد') }}</button>
                         @endif
                         @if($association->status === 'pending')
-                            <button class="button ghost small" name="status" value="rejected">رفض</button>
+                            <button class="button ghost small" name="status" value="rejected">{{ __('رفض') }}</button>
                         @elseif($association->status === 'approved')
-                            <button class="button ghost small" name="status" value="suspended">تعليق الوصول</button>
+                            <button class="button ghost small" name="status" value="suspended">{{ __('تعليق الوصول') }}</button>
                         @endif
                     </div>
                 </form>
             </td>
         </tr>
     @empty
-        <tr><td colspan="4">لا توجد طلبات تسجيل جمعيات.</td></tr>
+        <tr><td colspan="4">{{ __('لا توجد طلبات تسجيل جمعيات.') }}</td></tr>
     @endforelse
     </tbody>
 </table></div><x-pager :items="$items"/></section>

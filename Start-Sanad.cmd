@@ -2,6 +2,7 @@
 setlocal
 cd /d "%~dp0" || goto failed
 if not exist artisan goto failed
+if exist "%~dp0runtime\php-8.5.14\php.exe" set "PATH=%~dp0runtime\php-8.5.14;%PATH%"
 where php >nul 2>&1
 if errorlevel 1 if exist "C:\xampp\php\php.exe" set "PATH=C:\xampp\php;%PATH%"
 php -v || goto failed
