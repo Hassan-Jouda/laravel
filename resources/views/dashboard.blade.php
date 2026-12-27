@@ -6,6 +6,22 @@
     <div><h1>{{ __('لوحة التحكم') }}</h1><p>{{ match($role) { 'representative'=>__('تابع بيانات مخيماتك والأسر المسجلة فيها.'), 'distribution'=>__('تابع الفعاليات المسندة إليك وسجّل استلام المساعدات.'), default=>__('تابع تسجيل المخيمات والأسر وتغطية المساعدات من مكان واحد.') } }}</p></div>
     <span class="muted"><bdi>{{ now('Asia/Gaza')->format('Y/m/d') }}</bdi> · {{ __('توقيت غزة') }}</span>
 </section>
+@if($role === 'representative')
+<nav class="actions panel" aria-label="{{ __('مهام المندوب') }}">
+<a class="button" href="{{ $items->count() === 1 ? route('camps.show', [$items->first(), 'add'=>'household']).'#add-household' : route('camps') }}">{{ __('إضافة أسرة') }}</a>
+<a class="button ghost" href="{{ route('needs',['add'=>'need']) }}#new-need">{{ __('تسجيل احتياج') }}</a>
+<a class="button ghost" href="{{ route('stock') }}#movements">{{ __('مراجعة وارد المخيم') }}</a>
+</nav>
+@elseif($role === 'distribution')
+<nav class="actions panel" aria-label="{{ __('مهام التوزيع') }}">
+<a class="button" href="{{ route('distribution') }}">{{ __('فعاليات التوزيع') }}</a>
+@foreach($activeEvents as $task)
+@if($task->status === 'ongoing' || substr((string)$task->event_date,0,10) === now('Asia/Gaza')->toDateString())
+<a class="button ghost" href="{{ route('distribution.show',$task) }}#scan">@if(substr((string)$task->event_date,0,10) === now('Asia/Gaza')->toDateString()){{ __('فعالية اليوم') }} · @endif{{ __('مسح رمز الأسرة') }} · {{ $task->allocation->camp->name }} · {{ $task->allocation->campaign->title }}</a>
+@endif
+@endforeach
+</nav>
+@endif
 <div class="stats">
     @foreach($stats as $stat)
     @php([$label,$value,$icon,$color] = $stat)
@@ -52,7 +68,7 @@
         <div class="section-title"><h2>{{ $role === 'representative' ? __('المخيمات المكلّف بها') : __('أحدث المخيمات المعتمدة') }}</h2><a class="button ghost small" href="{{ route('camps') }}">{{ __('عرض المخيمات') }} <x-icon name="arrow"/></a></div>
         <div class="table-wrap"><table><thead><tr><th>{{ __('المخيم') }}</th><th>{{ __('المنطقة') }}</th><th>{{ __('الأسر') }}</th><th>{{ __('بحاجة للتحقق') }}</th><th>{{ __('الحالة') }}</th></tr></thead><tbody>
         @forelse($items as $item)
-            <tr><td><a href="{{ route('camps.show',$item) }}">{{ $item->name }}</a><br><small class="code">{{ $item->camp_code }}</small></td>
+            <tr><td><a href="{{ route('camps.show',$item) }}">{{ $item->name }}</a><br><small class="code">{{ $item->camp_code }}</small> @if($role === 'representative' && $item->status === 'active')<a class="button small" href="{{ route('camps.show', [$item, 'add' => 'household']) }}#add-household">{{ __('إضافة أسرة') }}</a>@endif</td>
                 <td>{{ \App\Support\Locale::place($item->area->name) }}</td><td>{{ $item->households_count }}</td>
                 <td>@if($item->pending_count)
                     <a class="follow-link" href="{{ route('camps.show', [$item,'verification'=>'pending']) }}">{{ $item->pending_count }} <x-icon name="arrow"/></a>

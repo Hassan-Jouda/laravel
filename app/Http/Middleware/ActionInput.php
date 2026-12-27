@@ -10,7 +10,7 @@ final class ActionInput
     // Action forms accept scalar fields from the body. Record IDs come from
     // route binding and amounts, actors and timestamps come from the server.
     private const FIELDS = [
-        'records.deliver' => ['units','expected'],
+        'records.deliver' => ['units','expected','submission_key'],
         'records.cancel' => ['reason'],
         'events.state' => ['status', 'confirmed', 'eligible_codes'],
         'campaigns.state' => ['status'],

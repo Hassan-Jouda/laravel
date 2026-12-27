@@ -151,6 +151,28 @@ class AssociationWorkspaceTest extends TestCase
         $this->get(route('association.camp', $filters))->assertOk()->assertDontSee('طرود شتوية');
     }
 
+    public function test_campaign_announcements_are_public_and_owned_by_the_publishing_association(): void
+    {
+        $owner = $this->manager('owner');
+        $other = $this->manager('other');
+        $camp = Camp::where('status', 'active')->firstOrFail();
+        $payload = ['title' => 'Winter supplies', 'scheduled_on' => now('Asia/Gaza')->addDay()->toDateString(),
+            'submission_key' => (string) \Illuminate\Support\Str::uuid(), 'association_id' => $other->association_id];
+        $url = route('association.announcements.store', $camp);
+        $this->actingAs($owner)->post($url, $payload)->assertRedirect(route('community.campaigns', ['camp' => $camp->id]));
+        $this->post($url, $payload)->assertRedirect();
+        $this->assertDatabaseCount('campaign_announcements', 1);
+        $row = \Illuminate\Support\Facades\DB::table('campaign_announcements')->sole();
+        $this->assertEquals($owner->association_id, $row->association_id);
+        $this->post(route('logout'));
+        $this->get(route('community.campaigns'))->assertOk()->assertSee($payload['title'])->assertSee($camp->name)->assertSee($owner->association->name);
+        $cancel = route('association.announcements.withdraw', $row->id);
+        $this->actingAs($other)->get(route('community.campaigns'))->assertSee($payload['title'])->assertDontSee($cancel);
+        $this->delete($cancel)->assertNotFound();
+        $this->actingAs($owner)->delete($cancel)->assertRedirect();
+        $this->get(route('community.campaigns'))->assertSee(__('ملغاة'));
+    }
+
     private function manager(string $suffix): User
     {
         $association = Association::create([

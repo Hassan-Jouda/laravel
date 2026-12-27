@@ -5,9 +5,9 @@
 <div class="heading"><h1>{{ __('تنسيق الاحتياجات') }}</h1></div>
 @php($local = in_array($role,['admin','registration','representative']))
 @if($local)
-<details class="panel"><summary>{{ __('نشر احتياج للمخيم') }}</summary>
+<details id="new-need" class="panel" @if(request('add')==='need') open @endif><summary>{{ __('نشر احتياج للمخيم') }}</summary>
 <p>{{ __('تظهر هذه البيانات للجمعيات المعتمدة. لا تكتب معلومات شخصية.') }}</p>
-<form class="form-grid" action="{{route('needs.create')}}" method="post">@csrf <x-operation/>
+<form data-confirm-save class="form-grid" action="{{route('needs.create')}}" method="post">@csrf <x-operation/>
 <x-field name="camp_id" :label="__('المخيم')" :options="$camps" required/>
 <x-field name="item" :label="__('الصنف')" maxlength="100" required/>
 <x-field name="unit" :label="__('الوحدة')" required/>

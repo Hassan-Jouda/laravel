@@ -36,6 +36,17 @@ class FieldSuiteTest extends TestCase
         return $a->users()->create(['role_id' => Role::whereCode('association_manager')->value('id'), 'full_name' => 'Test', 'email' => Str::random(10).'@example.test', 'password' => Str::random(20), 'status' => 'active']);
     }
 
+    public function test_sensitive_roles_can_work_without_enrollment_and_audit_export_is_restricted(): void
+    {
+        $this->actingAs($this->user())->get(route('audit'))->assertOk();
+        $this->get(route('security'))->assertOk();
+        $this->actingAs($this->manager())->get(route('association.workspace'))->assertOk();
+        $this->get(route('audit', ['format' => 'csv']))->assertForbidden();
+        $export = $this->actingAs($this->user())->get(route('audit', ['format' => 'csv']));
+        $export->assertDownload('sanad-audit.csv');
+        $this->assertStringContainsString('actor_user_id', $export->streamedContent());
+    }
+
     private function key()
     {
         return ['submission_key' => (string) Str::uuid()];
@@ -75,6 +86,70 @@ class FieldSuiteTest extends TestCase
         $this->assertEquals(20, DB::table('lots')->sum('balance'));
         $this->actingAs($this->manager())->get('/stock')->assertDontSee('water');
         $this->post('/stock', $this->key() + ['kind' => 'out', 'lot' => 1, 'quantity' => 3])->assertNotFound();
+    }
+
+    public function test_association_transfers_stock_to_an_assigned_camp_without_access_to_its_balance(): void
+    {
+        $rep = $this->user('representative');
+        $camp = Camp::whereCampCode('CMP-001')->sole();
+        $this->actingAs($rep)->post('/stock', ['kind'=>'depot','camp_id'=>$camp->id,'name'=>'Field'])->assertRedirect();
+        $field = DB::table('depots')->where('camp_id', $camp->id)->value('id');
+        $manager = $this->manager();
+        $this->actingAs($manager)->post('/stock', ['kind'=>'depot','name'=>'Main'])->assertRedirect();
+        $main = DB::table('depots')->where('association_id', $manager->association_id)->value('id');
+        $this->post('/stock', $this->key()+['kind'=>'in','depot'=>$main,'item'=>'Rice','unit'=>'kg','quantity'=>20])->assertRedirect();
+        $lot = DB::table('lots')->where('depot_id', $main)->value('id');
+        $transfer = $this->key()+['kind'=>'transfer','lot'=>$lot,'depot'=>$field,'quantity'=>8];
+        $this->post('/stock', $transfer)->assertRedirect();
+        $this->post('/stock', $transfer)->assertRedirect();
+        $this->assertDatabaseHas('lots', ['depot_id'=>$field,'balance'=>8]);
+        $this->assertDatabaseHas('lots', ['depot_id'=>$main,'balance'=>12]);
+        $fieldLot = DB::table('lots')->where('depot_id',$field)->value('id');
+        $this->post('/stock', $this->key()+['kind'=>'out','lot'=>$fieldLot,'quantity'=>1])->assertNotFound();
+        $this->actingAs($rep)->get('/stock')->assertOk()->assertSee('Rice');
+        $this->post('/stock', $this->key()+['kind'=>'out','lot'=>$lot,'quantity'=>1])->assertNotFound();
+    }
+
+    public function test_campaign_from_announcement_through_stock_scan_and_retried_partial_receipt(): void
+    {
+        $event = DistributionEvent::orderBy('id')->firstOrFail();
+        $allocation = $event->allocation;
+        $camp = $allocation->camp;
+        $row = $event->records()->whereStatus('not_received')->firstOrFail();
+        $unit = $allocation->campaign->aidType->unit;
+        $quantity = $allocation->units_per_household;
+        $manager = $this->manager();
+        $this->actingAs($manager)->post(route('association.announcements.store', $camp), $this->key() + [
+            'title' => 'Field campaign', 'scheduled_on' => now('Asia/Gaza')->toDateString(),
+        ])->assertRedirect();
+        $announcement = DB::table('campaign_announcements')->where('title', 'Field campaign')->sole();
+        $progress = route('community.progress', $announcement->id);
+        $this->actingAs($this->user())->post(route('admin.campaign-link', $allocation), ['announcement' => $announcement->id])->assertRedirect();
+        $this->post(route('family.change', $row->household), ['kind' => 'issue'])->assertRedirect();
+        $card = decrypt(DB::table('family_cards')->where('household_id', $row->household_id)->value('token'));
+        $this->actingAs($this->user('representative'))->post('/stock', ['kind'=>'depot','camp_id'=>$camp->id,'name'=>'Field'])->assertRedirect();
+        $field = DB::table('depots')->where('camp_id', $camp->id)->value('id');
+        $this->actingAs($manager)->post('/stock', ['kind'=>'depot','name'=>'Main'])->assertRedirect();
+        $main = DB::table('depots')->where('association_id',$manager->association_id)->value('id');
+        $this->post('/stock', $this->key()+['kind'=>'in','depot'=>$main,'item'=>'Food','unit'=>$unit,'quantity'=>$quantity])->assertRedirect();
+        $lot = DB::table('lots')->where('depot_id',$main)->value('id');
+        $this->post('/stock', $this->key()+['kind'=>'transfer','lot'=>$lot,'quantity'=>$quantity,'depot'=>$field,'announcement_id'=>$announcement->id])->assertRedirect();
+        $this->actingAs($this->user('representative'))->get('/stock')->assertOk()->assertSee('Food');
+        $this->actingAs($this->user('distribution'))->post(route('records.scan',$event), ['card'=>$card])->assertRedirect();
+        $url = route('records.deliver', [$event,$row]);
+        $headers = ['X-Sanad-Form'=>'confirm','X-Sanad-Owner'=>(string)auth()->id()];
+        $partial = $this->key()+['units'=>1,'expected'=>0];
+        $before = DB::table('distribution_records')->whereIn('event_id',$allocation->events()->select('id'))->where('status','!=','cancelled')->sum('units_received');
+        $this->postJson($url,$partial,$headers)->assertJson(['confirmed'=>true]);
+        // A successful response lost in transit results in the same request being replayed.
+        $this->postJson($url,$partial,$headers)->assertJson(['confirmed'=>true]);
+        $this->assertSame(1,$row->fresh()->units_received);
+        $this->postJson($url,$this->key()+['units'=>$quantity-1,'expected'=>1],$headers)->assertJson(['confirmed'=>true]);
+        $this->get(route('records.receipt',[$event,$row]))->assertOk()->assertSee($row->fresh()->receipt_reference);
+        $this->post(route('logout'));
+        $this->get($progress)->assertOk()->assertSee($manager->association->name)->assertSee($camp->name)
+            ->assertSee($allocation->planned_units.' '.$unit)->assertSee('Food')->assertSee(($before+$quantity).' '.$unit)
+            ->assertDontSee($row->household->household_code);
     }
 
     public function test_cards_and_partial_delivery()

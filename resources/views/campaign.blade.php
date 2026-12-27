@@ -24,7 +24,16 @@
 <section class="panel"><div class="section-title"><h2>{{ __('تخصيصات المخيمات') }}</h2></div><div class="table-wrap"><table><thead><tr><th>{{ __('المخيم') }}</th><th>{{ __('الأسر') }}</th><th>{{ __('الوحدات') }}</th><th>{{ __('لكل أسرة') }}</th><th>{{ __('الموظف') }}</th><th>{{ __('الإجراءات') }}</th></tr></thead><tbody>
 @forelse($items as $item)
 <tr><td>{{ $item->camp?->name ?? '—' }}</td><td>{{ $item->planned_households }}</td><td>{{ $item->planned_units }}</td><td>{{ $item->units_per_household }}</td><td>{{ $item->staff?->full_name ?? '—' }}</td>
-<td><a href="{{ route('distribution',['camp_id'=>$item->camp_id,'campaign_id'=>$campaign->id]) }}">{{ __('الفعاليات (') }}{{ $item->events_count }})</a>
+<td>
+@php($choices = $announcements->get($item->camp_id, collect()))
+@if($linked = $choices->firstWhere('allocation_id', $item->id))
+<a href="{{ route('community.progress',$linked->id) }}">{{ __('متابعة حملة الجمعية') }}</a>
+@elseif($choices->whereNull('allocation_id')->isNotEmpty())
+<details><summary>{{ __('ربط بإعلان جمعية') }}</summary><form method="post" action="{{ route('admin.campaign-link',$item->id) }}">@csrf
+<x-field name="announcement" :label="__('الحملة')" :options="$choices->whereNull('allocation_id')->mapWithKeys(fn($n)=>[$n->id=>$n->organizer.' · '.$n->title.' · '.$n->scheduled_on])" required/>
+<button class="button small">{{ __('تأكيد الربط') }}</button></form></details>
+@endif
+<a href="{{ route('distribution',['camp_id'=>$item->camp_id,'campaign_id'=>$campaign->id]) }}">{{ __('الفعاليات (') }}{{ $item->events_count }})</a>
 @if(in_array($campaign->status,['planned','active']))
 <details><summary>{{ __('جدولة فعالية') }}</summary><form method="post" action="{{ route('events.create',$item) }}">@csrf
 <x-field name="event_date" :label="__('تاريخ الفعالية')" type="date" :min="$campaign->planned_start" :max="$campaign->planned_end" required/>

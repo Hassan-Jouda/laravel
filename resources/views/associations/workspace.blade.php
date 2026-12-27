@@ -7,6 +7,7 @@
     <h1>{{ __('سجل المخيمات المشترك') }}</h1>
     <p>{{ __('ابحث عن مخيم لعرض المساعدات التي استلمها وتواريخ التسليم.') }}</p>
 </div></div>
+<p><a class="button ghost" href="{{ route('community.campaigns') }}">{{ __('إعلانات حملات الجمعيات') }}</a></p>
 <section class="panel">
     <form method="get" class="filters">
         <x-field name="q" :label="__('اسم المخيم أو رمزه')" :value="request()->query('q')" maxlength="120"/>

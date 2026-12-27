@@ -11,7 +11,7 @@
 <button class="button ghost">{{ __('تصفية') }}</button></form>
 <div class="table-wrap"><table><thead><tr><th>{{ __('المخيم') }}</th><th>{{ __('الرمز') }}</th><th>{{ __('المنطقة') }}</th><th>{{ __('الأسر المسجلة') }}</th><th>{{ __('الأسر التقديرية') }}</th><th>{{ __('الحالة') }}</th><th>{{ __('الإجراء') }}</th></tr></thead><tbody>
 @forelse($items as $item)
-<tr><td><a href="{{ route('camps.show',$item) }}">{{ $item->name }}</a></td><td><code>{{ $item->camp_code }}</code></td><td>{{ \App\Support\Locale::place($item->area->name) }}</td><td>{{ $item->households_count }}</td><td>{{ $item->estimated_households }}</td><td><x-status :value="$item->status"/></td><td><div class="actions"><a class="button ghost small" href="{{ route('camps.show',$item) }}">{{ __('تفاصيل') }}</a>
+<tr><td><a href="{{ route('camps.show',$item) }}">{{ $item->name }}</a></td><td><code>{{ $item->camp_code }}</code></td><td>{{ \App\Support\Locale::place($item->area->name) }}</td><td>{{ $item->households_count }}</td><td>{{ $item->estimated_households }}</td><td><x-status :value="$item->status"/></td><td><div class="actions">@if($role === 'representative' && $item->status === 'active')<a class="button small" href="{{ route('camps.show', [$item, 'add' => 'household']) }}#add-household">{{ __('إضافة أسرة') }}</a>@endif<a class="button ghost small" href="{{ route('camps.show',$item) }}">{{ __('تفاصيل') }}</a>
 @if($role !== 'representative')<a class="button ghost small" href="{{ route('camps.show',$item) }}#edit-camp">{{ __('تعديل') }}</a>@endif</div></td></tr>
 @empty<tr><td colspan="7" class="empty">{{ __('لا توجد مخيمات بهذا الاختيار.') }}</td></tr>@endforelse
 </tbody></table></div><x-pager :items="$items"/>

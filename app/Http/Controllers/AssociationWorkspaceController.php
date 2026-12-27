@@ -16,6 +16,90 @@ use Illuminate\Support\Facades\DB;
 
 class AssociationWorkspaceController extends Controller
 {
+    public function linkAllocation(Request $request, int $allocation)
+    {
+        $data = $request->validate(['announcement' => 'required|integer']);
+        DB::transaction(function () use ($data, $allocation) {
+            $target = DB::table('camp_allocations')->where('id', $allocation)->lockForUpdate()->firstOrFail();
+            abort_if(DB::table('campaign_announcements')->where('allocation_id', $allocation)->exists(), 409);
+            $updated = DB::table('campaign_announcements')->where('camp_id', $target->camp_id)
+                ->where('id', $data['announcement'])->whereNull('cancelled_at')->whereNull('allocation_id')
+                ->update(['allocation_id' => $allocation, 'updated_at' => now()]);
+            abort_unless($updated, 422);
+            Access::audit('campaign.allocation_linked', 'campaign_announcement', $data['announcement'], ['allocation' => $allocation]);
+        }, 3);
+        return back();
+    }
+
+    public function progress(int $id)
+    {
+        $item = DB::table('campaign_announcements as a')->join('associations as s','s.id','=','a.association_id')
+            ->join('camps as c','c.id','=','a.camp_id')->where('a.id',$id)->where('s.status','approved')
+            ->select('a.*','s.name as organizer','c.name as camp')->firstOrFail();
+        $arrivals = DB::table('movements as m')->join('lots as l','l.id','=','m.to_lot')->join('depots as d','d.id','=','l.depot_id')
+            ->where('m.announcement_id',$id)->where('d.camp_id',$item->camp_id)->where('m.kind','transfer')
+            ->groupBy('l.item','l.unit')->selectRaw('l.item, l.unit, SUM(-m.delta) as amount, MAX(m.created_at) as latest')->get();
+        $allocation = DB::table('camp_allocations as a')->join('aid_campaigns as c','c.id','=','a.campaign_id')
+            ->join('aid_types as t','t.id','=','c.aid_type_id')->where('a.id',$item->allocation_id)->first(['a.planned_units','t.unit','a.updated_at']);
+        $deliveries = DB::table('distribution_records as r')->join('distribution_events as e','e.id','=','r.event_id')
+            ->where('e.allocation_id',$item->allocation_id)->where('r.status','!=','cancelled')
+            ->selectRaw('SUM(r.units_received) as amount, MAX(r.updated_at) as latest')->first();
+        $latest = collect([$item->updated_at, $arrivals->max('latest'), $allocation?->updated_at, $deliveries->latest])->filter()->max();
+        return view('associations.progress', compact('item','arrivals','allocation','deliveries','latest'));
+    }
+
+    public function announcements(Request $request)
+    {
+        $filters = $request->validate(['camp' => 'nullable|integer|min:1']);
+        $items = DB::table('campaign_announcements as announcements')
+            ->join('associations', 'associations.id', '=', 'announcements.association_id')
+            ->join('camps', 'camps.id', '=', 'announcements.camp_id')
+            ->where('associations.status', 'approved')
+            ->when($filters['camp'] ?? null, fn ($query, $id) => $query->where('camp_id', $id))
+            ->select('announcements.*', 'associations.name as organizer', 'camps.name as camp')
+            ->orderByRaw('CASE WHEN scheduled_on >= ? AND cancelled_at IS NULL THEN 0 ELSE 1 END', [now('Asia/Gaza')->toDateString()])
+            ->orderByRaw('CASE WHEN scheduled_on >= ? AND cancelled_at IS NULL THEN scheduled_on END ASC', [now('Asia/Gaza')->toDateString()])
+            ->orderByDesc('scheduled_on')->orderByDesc('announcements.id')->paginate(20)->withQueryString();
+
+        return view('associations.announcements', compact('items'));
+    }
+
+    public function announce(Request $request, Camp $camp)
+    {
+        $association = $this->managedAssociation();
+        $data = $request->validate([
+            'title' => 'required|string|max:120',
+            'scheduled_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.now('Asia/Gaza')->toDateString()],
+            'submission_key' => 'required|uuid',
+        ]);
+        DB::transaction(function () use ($request, $association, $camp, $data) {
+            $this->lockApproved($association);
+            Camp::where('status', 'active')->lockForUpdate()->findOrFail($camp->id);
+            Submission::record($request, $camp->id, 'campaign.announced', 'campaign_announcement', $data,
+                fn () => DB::table('campaign_announcements')->insertGetId([
+                    'association_id' => $association->id, 'camp_id' => $camp->id, 'title' => $data['title'],
+                    'scheduled_on' => $data['scheduled_on'], 'created_at' => now(), 'updated_at' => now(),
+                ]));
+        }, 3);
+
+        return redirect()->route('community.campaigns', ['camp' => $camp->id]);
+    }
+
+    public function withdraw(int $id)
+    {
+        $association = $this->managedAssociation();
+        DB::transaction(function () use ($association, $id) {
+            $this->lockApproved($association);
+            $query = DB::table('campaign_announcements')->where('association_id', $association->id)->where('id', $id);
+            abort_unless($query->lockForUpdate()->first(), 404);
+            if ($query->whereNull('cancelled_at')->update(['cancelled_at' => now(), 'updated_at' => now()])) {
+                Access::audit('campaign.withdrawn', 'campaign_announcement', $id);
+            }
+        }, 3);
+
+        return back();
+    }
+
     public function index(Request $request)
     {
         Access::only('admin', 'association_manager', 'association_staff');

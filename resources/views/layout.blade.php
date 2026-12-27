@@ -14,14 +14,19 @@
     @if(request()->routeIs('distribution.show'))<script src="/scan.js" defer></script>@endif
     <script src="/theme.js"></script>
     <link rel="stylesheet" href="/sanad.css?v=1.3">
-    <link rel="stylesheet" href="/workspace.css?v=1.6">
+    <link rel="stylesheet" href="/workspace.css?v=1.7">
     <link rel="stylesheet" href="/field.css?v=2">
     <script src="/sanad.js?v=2" defer></script>
     @hasSection('office')<script src="/inbox.js?v=2" defer></script>@endif
     @if(request()->routeIs('profile'))<script src="/profile.js?v=1.5" defer></script>@endif
-    @if(request()->routeIs('camps.show','association.camp','distribution.show'))<script src="/submission.js?v=1.5" defer></script>@endif
+    @if(auth()->check() && !auth()->user()->must_change_password)
+    <meta name="field-vault" content="{{ base64_encode(hash_hmac('sha256', 'field-offline-v1:'.auth()->id().':'.auth()->user()->created_at, config('app.key'), true)) }}" data-owner="{{ auth()->id() }}" data-token="{{ csrf_token() }}">
+    <script src="/field-queue.js?v=1" defer></script>
+    @endif
+    @if(request()->routeIs('camps.show','association.camp','distribution.show','needs'))<script src="/submission.js?v=1.7" defer></script>@endif
 </head>
 <body class="@hasSection('office') internal @else portal @endif">
+<a class="skip-content" href="#content">{{ app()->isLocale('ar') ? 'انتقل إلى المحتوى' : 'Skip to content' }}</a>
 @hasSection('office')
 @php
     $role = \App\Support\Access::role();
@@ -41,10 +46,10 @@
         ['complaints','chat',__('الشكاوى والتصحيحات'),['admin','registration','representative','distribution']],
         ['users','users',__('الحسابات والصلاحيات'),['admin']],
         ['audit','audit',__('سجل التدقيق'),['admin']],
-        ['needs','box',__('تنسيق الاحتياجات'),['admin','registration','representative','association_manager','association_staff']],
-        ['stock','box',__('المستودعات'),['admin','association_manager','association_staff']],
+        ['needs','needs',__('تنسيق الاحتياجات'),['admin','registration','representative','association_manager','association_staff']],
+        ['stock','warehouse',__('المستودعات'),['representative','admin','association_manager','association_staff']],
         ['map','camp',__('مخطط المخيمات'),['admin','registration','representative']],
-        ['center','chat',__('الإشعارات والدعم'),[$role]],
+        ['center','bell',__('الإشعارات والدعم'),[$role]],
         ['insights','reports',__('تحليل الفترات'),['admin','registration','association_manager','association_staff','representative']],
         ['security','person',__('أمان الحساب'),[$role]],
         ['preferences','file',__('تخصيص الواجهة'),[$role]],
@@ -96,12 +101,12 @@
                 <strong>{{ __('سند المخيمات') }}</strong>
             @endif
         </a>
-        <nav aria-label="{{ __('البوابة العامة') }}"><a href="{{ route('about') }}">{{ __('عن سند') }}</a><a href="{{ route('faq') }}">{{ __('الأسئلة الشائعة') }}</a><a href="{{ route('apply') }}">{{ __('طلب تسجيل') }}</a><a href="{{ route('track') }}">{{ __('متابعة الطلب') }}</a><a class="button ghost small" href="{{ auth()->check() ? route('dashboard') : route('login') }}">{{ auth()->check() ? __('لوحة التحكم') : __('تسجيل الدخول') }}</a><x-language-switch/><x-theme-toggle/></nav>
+        <nav aria-label="{{ __('البوابة العامة') }}"><a href="{{ route('about') }}" @if(request()->routeIs('about')) aria-current="page" @endif>{{ __('عن سند') }}</a><a href="{{ route('faq') }}" @if(request()->routeIs('faq')) aria-current="page" @endif>{{ __('الأسئلة الشائعة') }}</a><a href="{{ route('apply') }}" @if(request()->routeIs('apply')) aria-current="page" @endif>{{ __('طلب تسجيل') }}</a><a href="{{ route('track') }}" @if(request()->routeIs('track')) aria-current="page" @endif>{{ __('متابعة الطلب') }}</a><a class="button ghost small" href="{{ auth()->check() ? route('dashboard') : route('login') }}">{{ auth()->check() ? __('لوحة التحكم') : __('تسجيل الدخول') }}</a><x-language-switch/><x-theme-toggle/></nav>
     </div></header>
 @endif
-<main id="content">
+<main id="content" tabindex="-1">
     @if(session('new_device'))<a class="notice" href="{{route('security')}}">{{__('دخول من متصفح غير مألوف. راجع جلساتك.')}}</a>@endif
-    <div class="notice error" data-offline role="status" hidden>{{ app()->isLocale('ar') ? 'الاتصال مقطوع. اترك الصفحة مفتوحة حتى يعود الاتصال. لا يُحفظ أي تغيير دون تأكيد الخادم.' : 'Offline. Keep this page open. Changes require server confirmation.' }}</div>
+    <div class="notice error" data-offline role="status" hidden>{{ app()->isLocale('ar') ? 'الاتصال مقطوع. راجع حالة الحفظ عند إرسال النموذج. تُحدّث سجلات المنصة بعد تأكيد المزامنة.' : 'Offline. Check the form status after submitting. Platform records update after sync is confirmed.' }}</div>
     @if(session('success'))<div class="notice success" role="status">{{ session('success') }}</div>@endif
     @if($errors->any())<div class="notice error" role="alert"><strong>{{ __('تحقق من البيانات المدخلة') }}</strong><ul>@foreach($errors->unique() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
     @yield('content')

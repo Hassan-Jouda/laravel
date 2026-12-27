@@ -14,6 +14,7 @@
         <x-coast/>
     </section>
     <div class="section-title"><h2>{{ __('خدمات البوابة') }}</h2></div>
+<p><a class="button ghost" href="{{ route('community.campaigns') }}">{{ __('إعلانات حملات الجمعيات') }}</a></p>
     <div class="portal-cards">
         <a class="panel" href="{{ route('apply') }}"><span class="tile teal"><x-icon name="camp"/></span><h3>{{ __('تسجيل مخيم') }}</h3><p class="muted">{{ __('أرسل بيانات الموقع وتقديرات أعداد الأسر والسكان للمراجعة.') }}</p><x-icon name="arrow"/></a>
         <a class="panel" href="{{ route('associations.apply') }}"><span class="tile blue"><x-icon name="building"/></span><h3>{{ __('تسجيل جمعية') }}</h3><p class="muted">{{ __('قدّم بيانات الجمعية ومسؤول الحساب للوصول إلى سجل المخيمات المشترك.') }}</p><x-icon name="arrow"/></a>

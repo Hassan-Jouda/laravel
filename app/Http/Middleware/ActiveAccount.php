@@ -12,6 +12,9 @@ class ActiveAccount
     public function handle(Request $request, Closure $next)
     {
         $user = $request->user();
+        if ($request->hasHeader('X-Sanad-Owner')) {
+            abort_unless($request->header('X-Sanad-Owner') === (string) $user->id, 403);
+        }
         $role = Access::role();
         $idle = (int) $request->session()->get('ui.idle', 0);
         if (time() - (int) $request->session()->get('last_active', time()) >= min($idle ?: config('session.lifetime'), config('session.lifetime')) * 60 || $user->status !== 'active' || $role === null

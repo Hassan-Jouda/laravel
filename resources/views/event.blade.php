@@ -3,7 +3,7 @@
 @section('title',__('قائمة التوزيع'))
 @section('content')
 <div class="heading"><div><a href="{{ route('distribution') }}">{{ __('فعاليات التوزيع') }}</a><h1>{{ $allocation->campaign->title }}</h1><p>{{ $allocation->camp->name }} · {{ $event->event_date }}</p></div><x-status :value="$event->status"/></div>
-<section class="panel"><form class="filters" data-scan method="post" action="{{route('records.scan',$event)}}">@csrf
+<section class="panel" id="scan"><form class="filters" data-scan method="post" action="{{route('records.scan',$event)}}">@csrf
 <x-field name="card" :label="__('رمز بطاقة الأسرة')" dir="ltr" maxlength="32" minlength="32" :restore="false" autocomplete="off" required/>
 <button class="button">{{__('عرض السجل')}}</button><button class="button ghost" data-camera type="button">{{__('مسح بالكاميرا')}}</button>
 <video playsinline muted hidden></video><small role="status"></small></form></section>
@@ -47,10 +47,11 @@
 <details><summary>{{__('الموعد وسبب عدم الاستلام')}}</summary><form method="post" action="{{route('records.plan',[$event,$record])}}">@csrf
 <x-field name="appointment" type="time" :label="__('الموعد')" :value="$record->appointment" :restore="false"/>
 <x-field name="absence" :label="__('سبب عدم الاستلام')" :value="$record->absence" :restore="false" :options="['absent'=>__('غياب'),'postponed'=>__('تأجيل'),'declined'=>__('رفض'),'other'=>__('أخرى')]"/><button class="button ghost">{{__('حفظ')}}</button></form></details>
+<p>{{__('استلمت')}} {{ $record->units_received }} · {{__('المتبقي')}} {{ $allocation->units_per_household - $record->units_received }}</p>
 @if($allocation->units_per_household-$record->units_received>1)
-<details><summary>{{__('تسليم جزئي')}}</summary><form method="post" action="{{route('records.deliver',[$event,$record])}}">@csrf<input type="hidden" name="expected" value="{{$record->units_received}}"><x-field type="number" name="units" :label="__('وحدات الآن')" min="1" :max="$allocation->units_per_household-$record->units_received-1" required/><button class="button">{{__('تأكيد التسليم الجزئي')}}</button></form></details>
+<details><summary>{{__('تسليم جزئي')}}</summary><form data-receipt method="post" action="{{route('records.deliver',[$event,$record])}}">@csrf<x-operation/><input type="hidden" name="expected" value="{{$record->units_received}}"><x-field type="number" name="units" :label="__('وحدات الآن')" min="1" :max="$allocation->units_per_household-$record->units_received-1" required/><button class="button">{{__('تأكيد التسليم الجزئي')}}</button></form></details>
 @endif
-<form data-receipt method="post" action="{{ route('records.deliver',[$event,$record]) }}">@csrf<button class="button small" aria-label="{{ __('تأكيد استلام الأسرة') }} {{ $record->household?->household_code }}">{{ $record->units_received?__('تأكيد تسليم المتبقي'):__('تأكيد الاستلام') }}</button></form>
+<form data-receipt method="post" action="{{ route('records.deliver',[$event,$record]) }}">@csrf<x-operation/><input type="hidden" name="expected" value="{{$record->units_received}}"><input type="hidden" name="units" value="{{$allocation->units_per_household-$record->units_received}}"><button class="button small" aria-label="{{ __('تأكيد استلام الأسرة') }} {{ $record->household?->household_code }}">{{ $record->units_received?__('تأكيد تسليم المتبقي'):__('تأكيد الاستلام') }}</button></form>
 @elseif($record->status==='delivered' && $role==='admin')
 <details><summary>{{ __('إلغاء الإيصال') }}</summary><form method="post" action="{{ route('records.cancel',[$event,$record]) }}">@csrf
 <x-field name="reason" :label="__('سبب التسوية')" required maxlength="500" :restore="false"/><button class="button danger small">{{ __('تأكيد الإلغاء') }}</button></form></details>

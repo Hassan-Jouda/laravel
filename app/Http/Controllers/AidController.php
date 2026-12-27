@@ -66,7 +66,10 @@ class AidController extends Controller
         $staff = $this->distributors()->orderBy('full_name')->pluck('full_name', 'id');
         $allocated = $campaign->allocations()->sum('planned_units');
 
-        return view('campaign', compact('campaign', 'items', 'camps', 'staff', 'allocated'));
+        $announcements = DB::table('campaign_announcements as n')->join('associations as s','s.id','=','n.association_id')
+            ->whereIn('n.camp_id', $items->pluck('camp_id'))->where('s.status','approved')->whereNull('n.cancelled_at')
+            ->select('n.*','s.name as organizer')->get()->groupBy('camp_id');
+        return view('campaign', compact('announcements', 'campaign', 'items', 'camps', 'staff', 'allocated'));
     }
 
     public function campaignState(Request $request, AidCampaign $campaign)
@@ -267,44 +270,57 @@ class AidController extends Controller
             $event = DistributionEvent::lockForUpdate()->findOrFail($event->id);
             $this->eventScope($allocation->setRelation('camp', $camp));
             $record = $event->records()->lockForUpdate()->findOrFail($record->id);
-            if ($record->status === 'delivered') {
-                return;
+            $apply = function () use ($record, $allocation, $campaign, $event, $camp) {
+                if ($record->status === 'delivered') {
+                    Access::require(!request()->filled('submission_key'), 'units', __('راجع الكمية وسجل الاستلام قبل المتابعة.'));
+                    return;
+                }
+                Access::require($record->status === 'not_received' && $event->status === 'ongoing'
+                    && $campaign->status === 'active' && $allocation->status === 'approved' && $camp->status === 'active',
+                    'delivery', __('التسليم غير متاح لهذه الفعالية.'));
+                $household = $camp->households()->lockForUpdate()->find($record->household_id);
+                Access::require($household && $household->verification_status === 'verified', 'delivery', __('تحقق من أهلية الأسرة أو المخيم.'));
+                $d=request()->validate(['units'=>'sometimes|required|integer|min:1','expected'=>'required_with:units|integer|min:0']);
+                $prior=(int)$record->units_received;
+                $amount=(int)($d['units']??($allocation->units_per_household-$prior));
+                Access::require((!isset($d['units']) || (int)$d['expected']===$prior) && $amount>0 && $prior+$amount<=$allocation->units_per_household,'units',__('راجع الكمية وسجل الاستلام قبل المتابعة.'));
+                $delivered = DistributionRecord::whereIn('event_id', $allocation->events()->select('id'))->where('status','!=','cancelled')->where('units_received','>',0)->whereKeyNot($record->id);
+                // A household can move to another camp during the same campaign.
+                $alreadyReceived = DistributionRecord::where('household_id', $household->id)
+                    ->whereKeyNot($record->id)->where('status', '!=', 'cancelled')
+                    ->where('units_received', '>', 0)
+                    ->whereHas('event.allocation', fn ($q) => $q->where('campaign_id', $campaign->id))
+                    ->exists();
+                Access::require(! $alreadyReceived,
+                    'delivery', __('استلمت الأسرة في هذه الحملة مسبقًا.'));
+                $used = $delivered->toBase()->selectRaw('COUNT(*) AS families, COALESCE(SUM(units_received), 0) AS units')->first();
+                Access::require($used->families < $allocation->planned_households
+                    && $used->units + $allocation->units_per_household <= $allocation->planned_units,
+                    'delivery', __('بلغ المخيم حد التخصيص المخطط.'));
+                if($prior+$amount<$allocation->units_per_household){
+                    $record->update(['units_received'=>$prior+$amount,'recorded_by_user_id'=>auth()->id(),'absence'=>null]);
+                    Access::audit('distribution.partial','distribution_record',$record->id,['units'=>$amount]);
+                    return;
+                }
+                $record->update(['status' => 'delivered','absence'=>null, 'units_received' => $allocation->units_per_household,
+                    'received_at' => now(), 'recorded_by_user_id' => auth()->id()]);
+                Access::audit('distribution.delivered', 'distribution_record', $record->id);
+            };
+            if (request()->filled('submission_key')) {
+                $payload = request()->only(['units', 'expected']) + ['record' => $record->id];
+                \App\Support\Submission::record(request(), $camp->id, 'distribution.confirmed', 'distribution_record', $payload,
+                    function () use ($apply, $record) {
+                        $apply();
+                        return $record->id;
+                    });
+            } else {
+                $apply();
             }
-            Access::require($record->status === 'not_received' && $event->status === 'ongoing'
-                && $campaign->status === 'active' && $allocation->status === 'approved' && $camp->status === 'active',
-                'delivery', __('التسليم غير متاح لهذه الفعالية.'));
-            $household = $camp->households()->lockForUpdate()->find($record->household_id);
-            Access::require($household && $household->verification_status === 'verified', 'delivery', __('تحقق من أهلية الأسرة أو المخيم.'));
-            $d=request()->validate(['units'=>'sometimes|required|integer|min:1','expected'=>'required_with:units|integer|min:0']);
-            $prior=(int)$record->units_received;
-            $amount=(int)($d['units']??($allocation->units_per_household-$prior));
-            Access::require((!isset($d['units']) || (int)$d['expected']===$prior) && $amount>0 && $prior+$amount<=$allocation->units_per_household,'units',__('راجع الكمية وسجل الاستلام قبل المتابعة.'));
-            $delivered = DistributionRecord::whereIn('event_id', $allocation->events()->select('id'))->where('status','!=','cancelled')->where('units_received','>',0)->whereKeyNot($record->id);
-            // A household can move to another camp during the same campaign.
-            $alreadyReceived = DistributionRecord::where('household_id', $household->id)
-                ->whereKeyNot($record->id)->where('status', '!=', 'cancelled')
-                ->where('units_received', '>', 0)
-                ->whereHas('event.allocation', fn ($q) => $q->where('campaign_id', $campaign->id))
-                ->exists();
-            Access::require(! $alreadyReceived,
-                'delivery', __('استلمت الأسرة في هذه الحملة مسبقًا.'));
-            $used = $delivered->toBase()->selectRaw('COUNT(*) AS families, COALESCE(SUM(units_received), 0) AS units')->first();
-            Access::require($used->families < $allocation->planned_households
-                && $used->units + $allocation->units_per_household <= $allocation->planned_units,
-                'delivery', __('بلغ المخيم حد التخصيص المخطط.'));
-            if($prior+$amount<$allocation->units_per_household){
-                $record->update(['units_received'=>$prior+$amount,'recorded_by_user_id'=>auth()->id(),'absence'=>null]);
-                Access::audit('distribution.partial','distribution_record',$record->id,['units'=>$amount]);
-                return;
-            }
-            $record->update(['status' => 'delivered','absence'=>null, 'units_received' => $allocation->units_per_household,
-                'received_at' => now(), 'recorded_by_user_id' => auth()->id()]);
-            Access::audit('distribution.delivered', 'distribution_record', $record->id);
         }, 3);
 
-        if(request()->has('units') && $record->fresh()->status!=='delivered') return back()->with('success',__('حُفظ التسليم الجزئي.'));
+        if(request()->header('X-Sanad-Form') !== 'confirm' && request()->has('units') && $record->fresh()->status!=='delivered') return back()->with('success',__('حُفظ التسليم الجزئي.'));
         if (request()->header('X-Sanad-Form') === 'confirm') {
-            session()->flash('success', __('تم تأكيد الاستلام وحفظ الإيصال.'));
+            session()->flash('success', $record->fresh()->status === 'delivered' ? __('تم تأكيد الاستلام وحفظ الإيصال.') : __('حُفظ التسليم الجزئي.'));
             return response()->json(['confirmed' => true]);
         }
 

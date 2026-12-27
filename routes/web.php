@@ -15,6 +15,8 @@ use App\Http\Middleware\ActionInput;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => auth()->check() ? redirect()->route('dashboard') : view('public', ['mode' => 'home']))->name('home');
+Route::get('/community/campaigns/{id}', [AssociationWorkspaceController::class, 'progress'])->whereNumber('id')->name('community.progress');
+Route::get('/community/campaigns', [AssociationWorkspaceController::class, 'announcements'])->name('community.campaigns');
 Route::get('/apply', [PortalController::class, 'apply'])->name('apply');
 Route::view('/about', 'about')->name('about');
 Route::post('/language/{language}', [PortalController::class, 'language'])
@@ -51,6 +53,7 @@ Route::middleware(['auth', ActiveAccount::class, ActionInput::class])->group(fun
     Route::post('/messages/{contact}/refresh', [MessageController::class, 'refresh'])->whereNumber('contact')->middleware('throttle:60,1,refresh')->name('messages.refresh');
 
     Route::prefix('admin')->name('admin.')->middleware('can:manage-platform')->group(function () {
+        Route::post('/campaign-links/{allocation}', [AssociationWorkspaceController::class, 'linkAllocation'])->whereNumber('allocation')->name('campaign-link');
         Route::get('/associations', [AssociationRegistrationController::class, 'index'])->name('associations');
         Route::patch('/associations/{association}', [AssociationRegistrationController::class, 'review'])->name('associations.review');
     });
@@ -60,6 +63,8 @@ Route::middleware(['auth', ActiveAccount::class, ActionInput::class])->group(fun
         Route::get('/camps/{camp}', 'camp')->name('camp');
         Route::post('/camps/{camp}/deliveries', 'storeDelivery')->middleware('throttle:30,1')->name('deliveries.store');
         Route::delete('/camps/{camp}/deliveries/{delivery}', 'cancelDelivery')->whereNumber('delivery')->name('deliveries.cancel');
+        Route::post('/camps/{camp}/announcements', 'announce')->middleware('throttle:15,1')->name('announcements.store');
+        Route::delete('/announcements/{id}', 'withdraw')->whereNumber('id')->name('announcements.withdraw');
         Route::get('/staff', 'staff')->name('staff');
         Route::post('/staff', 'storeStaff')->middleware('throttle:20,1')->name('staff.store');
         Route::patch('/staff/{employee}', 'updateStaff')->whereNumber('employee')->middleware('throttle:30,1')->name('staff.update');

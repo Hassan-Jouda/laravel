@@ -38,6 +38,9 @@ final class NeedController extends Controller
             Submission::record($request, $camp->id, 'need.created', 'need', $d, fn () => DB::table('field_needs')->insertGetId($d + ['user_id' => auth()->id(), 'created_at' => now(), 'updated_at' => now()]));
         }, 3);
 
+        if ($request->header('X-Sanad-Form') === 'confirm') {
+            return response()->json(['confirmed' => true]);
+        }
         return back()->with('success', __('نُشر الاحتياج.'));
     }
 

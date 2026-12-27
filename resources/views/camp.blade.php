@@ -16,8 +16,8 @@
 <button class="button">{{ __('حفظ بيانات المخيم') }}</button></form></details>
 @endif
 @if($camp->status === 'active')
-<details class="panel" @if($errors->hasAny(['reference_name','shelter_code','declared_size','identity_number','urgent_need'])) open @endif><summary>{{ __('إضافة أسرة') }}</summary>
-<form class="form-grid" method="post" action="{{ route('households.create',$camp) }}">@csrf
+<details id="add-household" class="panel" @if(request('add') === 'household' || $errors->hasAny(['reference_name','shelter_code','declared_size','identity_number','urgent_need'])) open @endif><summary>{{ __('إضافة أسرة') }}</summary>
+<form data-confirm-save class="form-grid" method="post" action="{{ route('households.create',$camp) }}">@csrf
 <input type="hidden" name="submission_key" value="{{ \Illuminate\Support\Str::uuid() }}">
 <x-household-fields/>
 <button class="button">{{ __('تسجيل الأسرة') }}</button></form></details>

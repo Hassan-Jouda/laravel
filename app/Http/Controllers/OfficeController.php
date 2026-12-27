@@ -304,9 +304,32 @@ class OfficeController extends Controller
     public function audit(Request $request)
     {
         Access::only('admin');
-        $items = AuditLog::with('actor')->when($request->filled('target_type'),
-            fn ($q) => $q->where('target_type', $request->string('target_type')->toString()))
-            ->latest('id')->paginate(20)->withQueryString();
+        $filters = $request->validate([
+            'target_type' => 'nullable|string|max:80', 'action' => 'nullable|string|max:120',
+            'actor_user_id' => 'nullable|integer|min:1', 'target_id' => 'nullable|integer|min:1',
+            'format' => 'nullable|in:csv',
+        ]);
+        $query = AuditLog::query();
+        foreach (['target_type', 'action', 'actor_user_id', 'target_id'] as $field) {
+            if (isset($filters[$field])) {
+                $query->where($field, $filters[$field]);
+            }
+        }
+        if (($filters['format'] ?? null) === 'csv') {
+            $cutoff = AuditLog::max('id') ?? 0;
+            Access::audit('audit.exported', 'report', null);
+            return response()->streamDownload(function () use ($query, $cutoff) {
+                $out = fopen('php://output', 'wb');
+                fwrite($out, "\xEF\xBB\xBF");
+                $columns = ['id', 'occurred_at', 'actor_user_id', 'action', 'target_type', 'target_id'];
+                fputcsv($out, $columns, ',', '"', '');
+                foreach ($query->where('id', '<=', $cutoff)->select($columns)->lazyByIdDesc(500) as $row) {
+                    fputcsv($out, array_map(fn ($column) => $row->$column, $columns), ',', '"', '');
+                }
+                fclose($out);
+            }, 'sanad-audit.csv', ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
+        }
+        $items = $query->with('actor')->latest('id')->paginate(20)->withQueryString();
 
         return view('audit', compact('items'));
     }

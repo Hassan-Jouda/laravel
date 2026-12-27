@@ -6,11 +6,23 @@
     <h1>{{ $camp->name }}</h1><p>{{ \App\Support\Locale::place($camp->area->name) }} · <code>{{ $camp->camp_code }}</code></p></div>
     <x-status :value="$camp->status"/>
 </div>
+<p><a class="button ghost" href="{{ route('community.campaigns', ['camp' => $camp->id]) }}">{{ __('إعلانات حملات الجمعيات') }}</a></p>
 @if($role === 'association_manager' && $camp->status === 'active')
+    <details class="panel" @if($errors->hasAny(['title','scheduled_on'])) open @endif>
+        <summary>{{ __('إعلان حملة للمخيم') }}</summary>
+        <p>{{ __('سيظهر اسم جمعيتك والمخيم وموعد الحملة للجميع. اكتب عنوانًا عامًا دون بيانات شخصية.') }}</p>
+        <form method="post" action="{{ route('association.announcements.store', $camp) }}" class="form-grid">
+            @csrf
+            <input type="hidden" name="submission_key" value="{{ \Illuminate\Support\Str::uuid() }}">
+            <x-field name="title" :label="__('عنوان الحملة')" maxlength="120" required/>
+            <x-field name="scheduled_on" type="date" :label="__('الموعد المعلن')" :min="now('Asia/Gaza')->toDateString()" required/>
+            <button class="button">{{ __('نشر الإعلان') }}</button>
+        </form>
+    </details>
     <details class="panel" @if($errors->hasAny(['aid_name','quantity','unit','delivered_at','details','households_reached'])) open @endif>
         <summary>{{ __('تسجيل مساعدة تم تسليمها') }}</summary>
         <p class="muted">{{ __('هذا السجل يظهر للجمعيات المعتمدة. اكتب تفاصيل المساعدة العامة فقط، دون أسماء أسر أو هواتف أو أرقام هوية.') }}</p>
-        <form method="post" action="{{ route('association.deliveries.store', $camp) }}" class="form-grid">
+        <form data-confirm-save method="post" action="{{ route('association.deliveries.store', $camp) }}" class="form-grid">
             @csrf
             <input type="hidden" name="submission_key" value="{{ \Illuminate\Support\Str::uuid() }}">
             <x-field name="aid_name" :label="__('نوع المساعدة')" maxlength="140" required/>
